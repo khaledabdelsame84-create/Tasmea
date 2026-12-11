@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 env:
-  APP_BUILD: '13'
+  APP_BUILD: '14'
 
 jobs:
   android:
@@ -118,6 +118,12 @@ jobs:
             echo "ويندوز: افتح https://khaledabdelsame84-create.github.io/Tasmea/ في Edge أو Chrome ثم ثبّته من شريط العنوان، وهو بيتحدث تلقائيا."
             echo "tasmee-setup.exe بديل غير موقّع بشهادة، فممكن يظهر تنبيه SmartScreen أو Smart App Control."
             echo "أندرويد: حمّل tasmee.apk وثبّته. ملف tasmee.aab مخصص لرفعه في Google Play Console."
+            echo
+            echo "الجديد منذ نسخة 13:"
+            echo "- الكلمة اللي بتقولها صح ما بقتش تتحسب غلط لما الميكروفون يفوّتها."
+            echo "- التصحيح بيقف على آخر كلمة كاملة، مش في نص كلمة."
+            echo "- أسماء السور بتظهر صح: آل عمران، سبأ، النبأ، وقائمة السور ما بتتقصّش في الخط الكبير."
+            echo "- البرنامج بيكمّل من مكانه وبيحدّث نفسه لما تنزل نسخة جديدة على الموقع."
             echo "التحديثات اللي على الموقع بتظهر في البرنامج تلقائيا."
           } > notes.txt
           gh release create "$TAG" \
