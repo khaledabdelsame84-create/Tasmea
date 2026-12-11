@@ -4,7 +4,7 @@ import json, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'build' / 'src'
-VER = '17.45'
+VER = '17.46'
 CACHE = (ROOT / 'sw.js').read_text(encoding='utf-8').split("const CACHE = '")[1].split("'")[0]
 
 def read(p): return (SRC / p).read_text(encoding='utf-8')

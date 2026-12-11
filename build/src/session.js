@@ -3,7 +3,14 @@ const $ = id => document.getElementById(id);
 const suraSel = $('sura'), fromInp = $('from'), toInp = $('to');
 
 function suraData(i){ return SET.riwaya==='warsh' ? {n:Q[i].n, name:Q[i].name, a:WARSH[i]} : Q[i]; }
-function sname(i){ return Q[i].name.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/ٱ/g,'ا'); }
+/* «آل عمران» و«سبأ» و«النبأ»: the Uthmani data writes the madda as a combining mark (ا + U+0653) and
+   two sura names with the hamza below (سَبَإٍ، النَّبَإِ). The diacritic strip turned the madda into a
+   bare alef, so the dropdown read «ال عمران», and «سبإ»/«النبإ» are not how those names are written in
+   normal Arabic. The composed alef-with-madda (U+0622) survives the strip, and the two names are
+   spelled with the hamza on the alef. The Quran text itself is untouched. */
+const SURA_NAME_ALIAS={34:'سَبَأٍ',78:'النَّبَأِ'};
+function suraDisplayName(i){ const n=(Q[i]&&Q[i].name)||''; return SURA_NAME_ALIAS[i+1]||n.replace(/\u0627\u0653/g,'\u0622'); }
+function sname(i){ return suraDisplayName(i).replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/ٱ/g,'ا'); }
 function p3(n){ return String(n).padStart(3,'0'); }
 function hasTimings(){ return SET.riwaya==='hafs' && (RECITERS.hafs.find(r=>r.id===SET.reciterHafs)||{}).timings; }
 function timingsFor(suraIdx, ay){ return (TM[suraIdx]||[])[ay-1]; }

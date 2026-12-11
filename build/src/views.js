@@ -39,13 +39,17 @@ document.querySelectorAll('#setFont button').forEach(b=>b.onclick=()=>{SET.font=
 /* ---------- surah selectors ---------- */
 function fillSuraSel(){
   suraSel.innerHTML='';
+  /* «القائمة بتتقص في الخط الكبير»: the option label carried the word «سورة» before every name, which
+     at the Large font pushed «آل عمران» past the width of the field. The number and the name are
+     enough, and the label is short enough to fit at every font size. */
+  const label=i=>((i+1)+' - '+sname(i).replace(/^سورة\s+/,'')).trim();
   Q.forEach((s,i)=>{
     const o=document.createElement('option');o.value=i;
-    o.textContent=(i+1)+' - '+s.name.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'');
+    o.textContent=label(i);
     suraSel.appendChild(o);
   });
   const dl=$('dlSura');dl.innerHTML='';
-  Q.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(i+1)+' - '+s.name.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'');dl.appendChild(o)});
+  Q.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=label(i);dl.appendChild(o)});
 }
 suraSel.onchange=()=>{const s=suraData(+suraSel.value);fromInp.value=1;toInp.value=s.a.length;parts=[];load()};
 fromInp.onchange=toInp.onchange=()=>{parts=[];load()};

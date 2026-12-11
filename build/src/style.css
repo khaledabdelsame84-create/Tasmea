@@ -27,7 +27,9 @@ select,input{font-size:calc(16px*var(--fs,1));font-family:Tahoma,Arial,sans-seri
 #apphead .ttl .riwaya{font-size:calc(11px*var(--fs,1));background:#ffffff2a;border-radius:8px;padding:1px 8px}
 #selbar{display:flex;gap:6px;padding:4px 8px;align-items:flex-end}
 #selbar .fld{flex:1;min-width:0}
-#selbar .fld.s2{flex:2}
+#selbar .fld.s2{flex:2.4}
+/* at the Large font the sura name needs a little more room and a little less side padding */
+body.fs-l #selbar select{padding:4px 3px}
 #selbar label{display:block;font-size:calc(10.5px*var(--fs,1));opacity:.85;margin-bottom:1px}
 #modebar{display:flex;gap:6px;padding:2px 8px 4px;align-items:center}
 #selMode{flex:0 0 auto;min-height:calc(38px*var(--ts,1));border-radius:8px;border:1px solid var(--line);background:var(--inp-bg);color:var(--inp-fg);font-weight:700;padding:0 6px}
