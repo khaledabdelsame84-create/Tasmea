@@ -1,0 +1,39 @@
+name: tasmee_app_v2
+description: تسميع - نسخة ٢ (نموذج قرآني محلي للتجربة)
+publish_to: none
+version: 2.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_inappwebview: ^6.1.5
+  speech_to_text: ^7.0.0
+  record: ^5.1.2
+  wakelock_plus: ^1.2.8
+
+dev_dependencies:
+  flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/index.html
+    - assets/engine/
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon.png"
+  adaptive_icon_background: "#1f3a63"
+  adaptive_icon_foreground: "assets/icon_fg.png"
+
+flutter_native_splash:
+  color: "#1f3a63"
+  image: assets/icon_fg.png
+  android_12:
+    color: "#1f3a63"
+    image: assets/icon_fg.png
