@@ -1,0 +1,23 @@
+name: Keep build-14 as the latest release
+
+on:
+  push:
+    paths:
+      - '.github/workflows/latest_fix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark build-14 latest, drop the debug release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release edit build-14 --latest
+          gh release delete v2-debug --yes --cleanup-tag || true
+          gh release view build-14 --json tagName,isLatest -q '.tagName + " latest=" + (.isLatest|tostring)'
