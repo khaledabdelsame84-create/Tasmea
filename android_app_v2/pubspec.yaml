@@ -11,7 +11,7 @@ dependencies:
     sdk: flutter
   flutter_inappwebview: ^6.1.5
   speech_to_text: ^7.0.0
-  record: ^5.1.2
+  record: ^7.2.0
   wakelock_plus: ^1.2.8
 
 dev_dependencies:
