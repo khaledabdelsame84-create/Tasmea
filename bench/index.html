@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!DOCTYPE html><!-- bench-2 -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -212,7 +212,9 @@ function melOf(x){
   for(let m=0;m<NM;m++){let s=0,s2=0;for(let f=0;f<frames;f++){const v=out[f*NM+m];s+=v;s2+=v*v}
     const mu=s/frames, sd=Math.sqrt(Math.max(0,s2/frames-mu*mu));
     for(let f=0;f<frames;f++)out[f*NM+m]=(out[f*NM+m]-mu)/(sd+1e-5)}
-  return {out,frames};
+  const tr=new Float32Array(NM*frames);
+  for(let f=0;f<frames;f++)for(let m=0;m<NM;m++)tr[m*frames+f]=out[f*NM+m];
+  return {out:tr,frames};
 }
 /* ---------- CTC ---------- */
 function ctc(enc,classes){ // enc: Float32Array [512 * T], row-major by feature
@@ -262,7 +264,7 @@ async function runModel(x){
     const len=new ort.Tensor('int64',BigInt64Array.from([BigInt(frames)]),[1]);
     const res=await session.run({mel,length:len});
     const tEnc=performance.now()-t1;
-    const enc=res[Object.keys(res)[0]].data;   // [1,512,T/8]
+    const enc=(res.enc||res[Object.keys(res)[0]]).data;   // [1,512,T/8]
     const t2=performance.now(); const txt=ctc(enc,1025); const tCtc=performance.now()-t2;
     const s=score(AYAT[+sel.value].t,txt);
     const dur=x.length/16000;
