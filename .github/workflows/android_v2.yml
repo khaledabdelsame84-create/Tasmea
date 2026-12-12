@@ -60,7 +60,8 @@ jobs:
       - name: Build release APK
         working-directory: android_app_v2
         run: |
-          flutter build apk --release --build-number=${{ env.V2_BUILD }}
+          set -o pipefail
+          flutter build apk --release --build-number=${{ env.V2_BUILD }} 2>&1 | tee "$GITHUB_WORKSPACE/v2_build.log"
           echo "--- identity ---"
           {
             echo "package_id=$(grep -hoP 'applicationId\s*=?\s*"?\K[^"\s]+' android/app/build.gradle* | head -1)"
@@ -71,6 +72,16 @@ jobs:
           echo "--- bundled files ---"
           unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -E "assets/flutter_assets/assets/(index.html|engine/(model.onnx|ort.min.js|fc.js))" || true
           ls -l build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Publish the build log when the build fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tail -c 80000 v2_build.log > /tmp/v2_tail.log 2>/dev/null || echo "no log" > /tmp/v2_tail.log
+          gh release view v2-debug >/dev/null 2>&1 || gh release create v2-debug --title "v2 debug" --notes "build log" || true
+          gh release upload v2-debug /tmp/v2_tail.log --clobber || true
 
       - name: Sign with the project key
         env:
