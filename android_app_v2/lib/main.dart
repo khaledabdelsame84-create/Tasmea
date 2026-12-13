@@ -16,7 +16,7 @@ import 'shim.dart';
 
 /// نسخة ٢: نفس الصفحة، لكن الصفحة تُخدَم من داخل التطبيق (assets) لا من الموقع،
 /// والنموذج القرآني (132 ميجا) مرفق داخل الـAPK. المحرّك الحالي باقٍ كمفتاح بديل.
-const String kShellVer = '2.0.1 (2)';
+const String kShellVer = '2.0.2 (3)';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -95,16 +95,27 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
     super.dispose();
   }
 
+  /// The page's address is its storage identity: settings, the session in progress, the
+  /// report history and the downloaded audio all live under this origin. A random port per
+  /// launch (the first version) gave him a fresh, empty app every time the phone closed the
+  /// app in the background — a finished session could not be found in the report afterwards.
+  /// So the port is fixed, with a short list of fallbacks.
+  static const List<int> _preferredPorts = [8765, 8766, 8767, 8768];
+
   Future<void> _boot() async {
-    try {
-      final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      _server = s;
-      _port = s.port;
-      s.listen(_serve);
-      if (mounted) setState(() {});
-    } catch (e) {
-      setState(() => _bootError = 'تعذر تشغيل الصفحة الداخلية: $e');
+    for (final port in [..._preferredPorts, 0]) {
+      try {
+        final s = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+        _server = s;
+        _port = s.port;
+        s.listen(_serve);
+        if (mounted) setState(() {});
+        return;
+      } catch (_) {
+        continue;
+      }
     }
+    setState(() => _bootError = 'تعذر تشغيل الصفحة الداخلية');
   }
 
   // ---------------- local page server ----------------
@@ -563,6 +574,7 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
               c.addJavaScriptHandler(handlerName: 'shellVer', callback: (args) => kShellVer);
             },
             onLoadStop: (c, url) {
+              _js('window.__tasmeeSR&&window.__tasmeeSR.status("origin:127.0.0.1:$_port")');
               // load the 132 MB model in the background so the mic opens instantly later
               Timer(const Duration(milliseconds: 2500), () {
                 _js('window.__fcEngine&&window.__fcEngine.warm()');
