@@ -16,7 +16,7 @@ import 'shim.dart';
 
 /// نسخة ٢: نفس الصفحة، لكن الصفحة تُخدَم من داخل التطبيق (assets) لا من الموقع،
 /// والنموذج القرآني (132 ميجا) مرفق داخل الـAPK. المحرّك الحالي باقٍ كمفتاح بديل.
-const String kShellVer = '2.0.0 (1)';
+const String kShellVer = '2.0.1 (2)';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +72,10 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
   final BytesBuilder _pcm = BytesBuilder(copy: false);
   String _engine = 'stt';
   bool _fcRunning = false;
+  /// Audio start/stop are serialized: the page kills and re-opens the recognizer on every
+  /// jump-back, and starting a stream while the previous one was still closing is what made
+  /// the resume path fail with 'audio-capture'.
+  Future<void> _audioChain = Future<void>.value();
 
   @override
   void initState() {
@@ -368,8 +372,32 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
   }
 
   // ---------------- new recognizer (bundled model, runs in the page) ----------------
-  Future<void> _startFc() async {
-    try {
+  Future<T> _serialized<T>(Future<T> Function() op) {
+    final next = _audioChain.then((_) => op());
+    _audioChain = next.then((_) {}, onError: (_) {});
+    return next;
+  }
+
+  Future<void> _startFc() => _serialized(_startFcNow);
+
+  Future<void> _startFcNow() async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await _startFcAttempt();
+        return;
+      } catch (e) {
+        if (attempt == 1) {
+          _fcRunning = false;
+          _js('window.__tasmeeSR&&__tasmeeSR.error("audio-capture")');
+          return;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    }
+  }
+
+  Future<void> _startFcAttempt() async {
+    {
       if (!await _rec.hasPermission()) {
         _js('window.__tasmeeSR&&__tasmeeSR.error("not-allowed")');
         return;
@@ -386,14 +414,11 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
       _pcm.clear();
       _pcmSub = stream.listen((d) {
         _pcm.add(d);
-        if (_pcm.length >= 3200) _flushPcm();
+        if (_pcm.length >= 1600) _flushPcm();
       });
-      _pcmTimer = Timer.periodic(const Duration(milliseconds: 120), (_) => _flushPcm());
+      _pcmTimer = Timer.periodic(const Duration(milliseconds: 80), (_) => _flushPcm());
       _js('window.__fcEngine&&__fcEngine.begin()');
       _js('window.__tasmeeSR&&__tasmeeSR.started()');
-    } catch (e) {
-      _fcRunning = false;
-      _js('window.__tasmeeSR&&__tasmeeSR.error("audio-capture")');
     }
   }
 
@@ -403,7 +428,9 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
     _js("window.__fcPush&&window.__fcPush('${base64Encode(bytes)}')");
   }
 
-  Future<void> _stopFc() async {
+  Future<void> _stopFc() => _serialized(_stopFcNow);
+
+  Future<void> _stopFcNow() async {
     if (!_fcRunning) return;
     _fcRunning = false;
     _pcmTimer?.cancel();
@@ -534,6 +561,12 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
                 return null;
               });
               c.addJavaScriptHandler(handlerName: 'shellVer', callback: (args) => kShellVer);
+            },
+            onLoadStop: (c, url) {
+              // load the 132 MB model in the background so the mic opens instantly later
+              Timer(const Duration(milliseconds: 2500), () {
+                _js('window.__fcEngine&&window.__fcEngine.warm()');
+              });
             },
             onPermissionRequest: (c, req) async =>
                 PermissionResponse(resources: req.resources, action: PermissionResponseAction.GRANT),

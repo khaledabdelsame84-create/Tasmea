@@ -8,12 +8,14 @@
   var SRV = '';
   var KEY = 'tasmee_engine';
   var SAMPLE_RATE = 16000;
-  var CAP_SECONDS = 12;          // أطول نافذة يعاد فكّها (ثانية)
-  var MIN_SECONDS = 0.8;         // أقل صوت يستحق فكًّا
+  var CAP_SECONDS = 16;          // أطول مقطع يُفكّ كاملًا قبل أن يُقفل كنتيجة نهائية
+  var MIN_SECONDS = 0.6;         // أقل صوت يستحق فكًّا
+  var FIRST_SECONDS = 2.0;       // أول نتيجة تنتظر ثانيتين: النافذة القصيرة تعطي كلمات مشوّهة
   var state = {
     ort: null, session: null, ready: false, loading: false, failed: '',
     buf: [], bufLen: 0, committed: '', lastText: '', running: false,
-    decoding: false, lastMs: 0, timer: null, firstPartialAt: 0
+    decoding: false, lastMs: 0, timer: null, firstPartialAt: 0,
+    gen: 0, gated: false, gateUntil: 0, winSec: 12, emitted: '', cand: null, candN: 0, prevFull: ''
   };
   var FB = null, WIN = null, W = null, B = null, TOK = null;
 
@@ -129,12 +131,33 @@
     return res.join('').replace(/\u2581/g, ' ').trim();
   }
 
-  /* ---------------- model ---------------- */
+  /* ---------------- state + indicators ---------------- */
   function note(s) { try { if (window.__tasmeeSR && window.__tasmeeSR.status) window.__tasmeeSR.status(s); } catch (e) {} }
   function fail(why) {
     state.failed = why; state.loading = false;
     try { window.flutter_inappwebview.callHandler('fcFailed', { why: why }); } catch (e) {}
   }
+
+  /* a small pill the page does not have: he must see that the mic is open, and when it is
+     deliberately closed while the shaikh's clip plays */
+  var pillEl = null, pillText = '';
+  function pill(show, text) {
+    try {
+      if (!show) { if (pillEl) { pillEl.style.display = 'none'; } return; }
+      if (!pillEl) {
+        pillEl = document.createElement('div');
+        pillEl.id = 'fcPill';
+        pillEl.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:70;' +
+          'background:#1f3a63;color:#fff;border-radius:999px;padding:6px 14px;font-size:calc(14px*var(--fs,1));' +
+          'box-shadow:0 2px 8px #0004;direction:rtl;white-space:nowrap;pointer-events:none;font-family:inherit';
+        document.body.appendChild(pillEl);
+      }
+      if (text !== pillText) { pillEl.textContent = text; pillText = text; }
+      pillEl.style.display = 'block';
+    } catch (e) {}
+  }
+
+  /* ---------------- model ---------------- */
   function loadScript(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement('script');
@@ -165,20 +188,26 @@
   }
   async function ensureSession() {
     if (state.session) return;
-    if (state.loading) { while (state.loading) await new Promise(function (r) { setTimeout(r, 150); }); return; }
+    if (state.loading) { while (state.loading) await new Promise(function (r) { setTimeout(r, 150); }); if (state.session) return; }
     state.loading = true;
     try {
       note('fc-loading-model');
+      if (state.running) pill(true, '⏳ تجهيز النموذج…');
       await ensureOrt();
       await ensureAssets();
       var t0 = Date.now();
       var resp = await fetch(SRV + '/engine/model.onnx');
       if (!resp.ok) throw new Error('model http ' + resp.status);
       var buf = await resp.arrayBuffer();
-      note('fc-model-bytes:' + buf.byteLength);
       state.session = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'] });
       state.ready = true;
       note('fc-ready:' + (Date.now() - t0) + 'ms');
+      /* one throwaway run so the first real window does not pay for kernel set-up */
+      try {
+        var pad = new Float32Array(SAMPLE_RATE);
+        await decodeText(pad);
+        note('fc-warmed');
+      } catch (e) {}
     } catch (e) {
       state.loading = false;
       fail(String(e && e.message ? e.message : e));
@@ -188,6 +217,7 @@
   }
 
   /* ---------------- audio buffer ---------------- */
+  function clearBuf() { state.buf = []; state.bufLen = 0; }
   function pushFloat(arr) {
     if (!arr.length) return;
     state.buf.push(arr); state.bufLen += arr.length;
@@ -222,10 +252,42 @@
   function rmsDb(x) {
     var s = 0;
     for (var i = 0; i < x.length; i++) s += x[i] * x[i];
-    var r = Math.sqrt(s / Math.max(1, x.length));
-    return 20 * Math.log10(r + 1e-9);
+    return 20 * Math.log10(Math.sqrt(s / Math.max(1, x.length)) + 1e-9);
   }
 
+  /* ---------------- echo gate ----------------
+     The shaikh's clip comes out of the phone's own speaker and lands in the microphone.
+     While any clip is playing the mic is closed, and 600 ms after it ends the buffer is
+     thrown away, so a word he did not say can never reach the transcript. */
+  function clipPlaying() {
+    try {
+      var b = document.getElementById('stopaud');
+      if (b && b.style && b.style.display && b.style.display !== 'none') return true;
+    } catch (e) {}
+    try {
+      var as = document.getElementsByTagName('audio');
+      for (var i = 0; i < as.length; i++) { if (!as[i].paused && !as[i].ended) return true; }
+    } catch (e) {}
+    return false;
+  }
+  function gateCheck() {
+    var playing = clipPlaying();
+    if (playing && !state.gated) {
+      state.gated = true;
+      state.committed = state.lastText;   // keep what he already earned, drop the audio
+      clearBuf();
+      note('clip-playing:mic-gated');
+      if (state.running) pill(true, '⏸ الشيخ يتلو — الميكروفون متوقف');
+    } else if (!playing && state.gated) {
+      state.gated = false;
+      state.gateUntil = Date.now() + 600;
+      clearBuf();
+      note('clip-ended:mic-open');
+      if (state.running) pill(true, '🎤 يسمعك الآن');
+    }
+  }
+
+  /* ---------------- decode ---------------- */
   async function decodeText(x) {
     var m = melOf(x);
     var mel = new ort.Tensor('float32', m.out, [1, 80, m.frames]);
@@ -235,46 +297,74 @@
     return ctc(out.data);
   }
 
-  async function decodeOnce(isFinal) {
-    if (!state.ready) return;
+  async function decodeOnce(gen) {
+    if (!state.ready || gen !== state.gen) return;
     var t0 = Date.now();
-    // keep the window bounded: commit what falls out of it, once
-    if (state.bufLen > CAP_SECONDS * SAMPLE_RATE) {
-      var drop = state.bufLen - CAP_SECONDS * SAMPLE_RATE;
-      var oldPart = oldest(drop);
-      dropOldest(drop);
-      try {
-        var oldText = await decodeText(oldPart);
-        if (oldText) state.committed = (state.committed + ' ' + oldText).trim();
-      } catch (e) {}
-    }
+    /* Never cut the utterance mid-way: a fragment makes the model invent words. The whole
+       segment is decoded, and when it grows past the cap it is closed as a final result and
+       the next one starts clean — that is how the recognizer he already trusts behaves. */
     var x = tail(CAP_SECONDS);
-    if (x.length < MIN_SECONDS * SAMPLE_RATE && !isFinal) return;
+    var need = state.lastText ? MIN_SECONDS : FIRST_SECONDS;
+    if (x.length < need * SAMPLE_RATE) return;
     var text = await decodeText(x);
+    if (gen !== state.gen) return;   // a new session started: this result belongs to the old one
     var full = (state.committed + ' ' + text).trim();
     state.lastMs = Date.now() - t0;
-    if (full && full !== state.lastText) {
-      state.lastText = full;
-      if (isFinal) {
-        if (window.__tasmeeSR) window.__tasmeeSR.final([{ t: full, c: 1 }]);
-      } else {
-        if (!state.firstPartialAt) state.firstPartialAt = Date.now();
-        if (window.__tasmeeSR) window.__tasmeeSR.partial([{ t: full, c: 1 }]);
+    var closeSegment = state.bufLen >= CAP_SECONDS * SAMPLE_RATE;
+    if (!full) return;
+    if (closeSegment) {
+      state.committed = ''; state.cand = null; state.candN = 0;
+      state.lastText = ''; state.emitted = ''; state.prevFull = '';
+      clearBuf();
+      if (window.__tasmeeSR) window.__tasmeeSR.final([{ t: full, c: 1 }]);
+      note('fc-segment-final:' + state.lastMs + 'ms');
+      return;
+    }
+    /* Only words that two consecutive decodes agree on go to the page. The tail of a growing
+       window is where the model guesses, and one guessed word is read as a mistake — which
+       starts the shaikh's clip. The first decode holds its last word back. */
+    var prev = state.prevFull || '';
+    state.prevFull = full;
+    var emit;
+    if (!prev) {
+      var toks = full.split(' ');
+      emit = toks.length > 1 ? toks.slice(0, -1).join(' ') : full;
+    } else {
+      var pw = prev.split(' '), cw = full.split(' '), n = 0;
+      while (n < pw.length && n < cw.length && pw[n] === cw[n]) n++;
+      emit = cw.slice(0, n).join(' ');
+    }
+    if (!emit) return;              // a correction that has not settled yet: say nothing
+    if (emit !== state.emitted) {
+      /* Only hand the page text it can trust: an extension of what he already has, or a
+         correction that survived two decodes in a row. A single noisy window must never be
+         read as a wrong word, because that starts the shaikh's clip. */
+      var accept = !state.emitted || emit.indexOf(state.emitted) === 0;
+      if (!accept) {
+        if (state.cand === emit) state.candN = (state.candN || 1) + 1;
+        else { state.cand = emit; state.candN = 1; }
+        if (state.candN >= 2) accept = true;
       }
-    } else if (isFinal && window.__tasmeeSR) {
-      if (full) window.__tasmeeSR.final([{ t: full, c: 1 }]);
-      else window.__tasmeeSR.segEnd();
+      if (accept) {
+        state.cand = null; state.candN = 0;
+        state.emitted = emit;
+        state.lastText = full;
+        if (!state.firstPartialAt) state.firstPartialAt = Date.now();
+        if (window.__tasmeeSR) window.__tasmeeSR.partial([{ t: emit, c: 1 }]);
+      }
     }
   }
 
   function loop() {
     if (!state.running) return;
-    var stride = Math.max(1200, Math.round(state.lastMs * 1.2));
+    var stride = state.lastMs ? Math.max(650, Math.round(state.lastMs * 1.15)) : 400;
     state.timer = setTimeout(async function () {
       if (!state.running) return;
-      if (!state.decoding && state.ready && totalSec() >= MIN_SECONDS) {
+      gateCheck();
+      if (!state.decoding && state.ready && !state.gated && Date.now() > (state.gateUntil || 0) && totalSec() >= MIN_SECONDS) {
+        var gen = state.gen;
         state.decoding = true;
-        try { await decodeOnce(false); } catch (e) { note('fc-decode-err:' + (e && e.message ? e.message : e)); }
+        try { await decodeOnce(gen); } catch (e) { note('fc-decode-err:' + (e && e.message ? e.message : e)); }
         state.decoding = false;
       }
       loop();
@@ -284,38 +374,53 @@
   /* ---------------- public API ---------------- */
   window.__fcEngine = {
     enabled: function () { return engineChoice() === 'fc'; },
-    begin: function () {
-      state.buf = []; state.bufLen = 0; state.committed = ''; state.lastText = '';
-      state.lastMs = 0; state.firstPartialAt = 0; state.running = true;
-      ensureSession().then(function () { if (state.running) loop(); }).catch(function () {});
+    /* called when the app opens, so the 132 MB model is ready before he taps the mic */
+    warm: function () {
+      if (!this.enabled()) return;
+      ensureSession().then(function () { note('fc-warm-done'); }).catch(function () {});
     },
+    begin: function () {
+      state.gen++;
+      state.buf = []; state.bufLen = 0; state.committed = ''; state.lastText = '';
+      state.lastMs = 0; state.firstPartialAt = 0; state.gated = false; state.gateUntil = 0;
+      state.cand = null; state.candN = 0; state.emitted = ''; state.prevFull = '';
+      state.running = true;
+      pill(true, state.ready ? '🎤 يسمعك الآن' : '⏳ تجهيز النموذج…');
+      var gen = state.gen;
+      ensureSession().then(function () {
+        if (state.running && gen === state.gen) { pill(true, '🎤 يسمعك الآن'); loop(); }
+      }).catch(function () {});
+    },
+    /* stopping never waits for a decode: a late result from a finished session used to land
+       in the next one, which is what made the resume path confused */
     end: function () {
       state.running = false;
+      state.gen++;
       if (state.timer) { clearTimeout(state.timer); state.timer = null; }
-      var self = this;
-      (async function () {
-        try {
-          if (state.ready && totalSec() >= 0.3) await decodeOnce(true);
-          else if (window.__tasmeeSR) window.__tasmeeSR.segEnd();
-        } catch (e) {
-          if (window.__tasmeeSR) window.__tasmeeSR.segEnd();
-        }
-      })();
+      pill(false);
+      if (window.__tasmeeSR) window.__tasmeeSR.segEnd();
     },
     state: function () {
-      return { ready: state.ready, failed: state.failed, sec: +totalSec().toFixed(2), lastMs: state.lastMs, text: state.lastText };
+      return {
+        ready: state.ready, failed: state.failed, sec: +totalSec().toFixed(2),
+        lastMs: state.lastMs, winSec: +state.winSec.toFixed(1), gated: !!state.gated,
+        text: state.lastText, gen: state.gen
+      };
     }
   };
+
   window.__fcPush = function (b64) {
     try {
+      if (!state.running) return;
+      gateCheck();
+      if (state.gated || Date.now() <= (state.gateUntil || 0)) return;   // never take our own audio
       var bin = atob(b64), n = bin.length >> 1, arr = new Float32Array(n), dv = new DataView(new ArrayBuffer(2));
       for (var i = 0; i < n; i++) {
         dv.setUint8(0, bin.charCodeAt(i * 2)); dv.setUint8(1, bin.charCodeAt(i * 2 + 1));
         arr[i] = dv.getInt16(0, true) / 32768;
       }
       pushFloat(arr);
-      var db = rmsDb(arr);
-      if (window.__tasmeeSR && window.__tasmeeSR.level) window.__tasmeeSR.level(Math.round(db));
+      if (window.__tasmeeSR && window.__tasmeeSR.level) window.__tasmeeSR.level(Math.round(rmsDb(arr)));
     } catch (e) {}
   };
 })();
