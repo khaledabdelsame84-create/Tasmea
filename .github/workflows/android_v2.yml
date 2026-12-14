@@ -1,4 +1,4 @@
-name: Build نسخة ٢ (bundled Quran model)
+name: Build نسخة ٢ (bundled Quran model)  # retry after a maven 429
 
 on:
   push:
