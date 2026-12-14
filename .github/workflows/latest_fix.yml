@@ -20,5 +20,5 @@ jobs:
         run: |
           gh release edit build-14 --latest
           gh release delete v2-debug --yes --cleanup-tag || true
-          gh release edit v2-build-3 --latest=false || true
+          gh release edit v2-build-4 --latest=false || true
           gh release view build-14 --json tagName,isLatest -q '.tagName + " latest=" + (.isLatest|tostring)'
