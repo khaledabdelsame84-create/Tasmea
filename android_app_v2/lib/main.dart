@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
@@ -16,7 +18,7 @@ import 'shim.dart';
 
 /// نسخة ٢: نفس الصفحة، لكن الصفحة تُخدَم من داخل التطبيق (assets) لا من الموقع،
 /// والنموذج القرآني (132 ميجا) مرفق داخل الـAPK. المحرّك الحالي باقٍ كمفتاح بديل.
-const String kShellVer = '2.0.2 (3)';
+const String kShellVer = '2.0.3 (4)';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +74,12 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
   final BytesBuilder _pcm = BytesBuilder(copy: false);
   String _engine = 'stt';
   bool _fcRunning = false;
+  /// A copy of the page's own storage, kept by the app so a session report can never be
+  /// orphaned by the address the page happens to be served on.
+  String _storeDir = '';
+  String _storeJs = '';
+  final Map<String, String> _storePending = {};
+  Timer? _storeTimer;
   /// Audio start/stop are serialized: the page kills and re-opens the recognizer on every
   /// jump-back, and starting a stream while the previous one was still closing is what made
   /// the resume path fail with 'audio-capture'.
@@ -103,6 +111,7 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
   static const List<int> _preferredPorts = [8765, 8766, 8767, 8768];
 
   Future<void> _boot() async {
+    await _loadStore();
     for (final port in [..._preferredPorts, 0]) {
       try {
         final s = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
@@ -116,6 +125,50 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
       }
     }
     setState(() => _bootError = 'تعذر تشغيل الصفحة الداخلية');
+  }
+
+  // ---------------- page storage backup ----------------
+  Future<void> _loadStore() async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      _storeDir = dir.path;
+    } catch (_) {
+      _storeDir = '${Directory.systemTemp.path}/tasmee_v2';
+    }
+    try {
+      final f = File('$_storeDir/store.json');
+      if (await f.exists()) {
+        final txt = await f.readAsString();
+        final m = jsonDecode(txt);
+        if (m is Map && m.isNotEmpty) {
+          _storeJs = 'window.__tasmeaStore=' + jsonEncode(m) + ';';
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _onStoreSave(String k, String v) {
+    if (k.isEmpty || v.isEmpty) return;
+    _storePending[k] = v;
+    _storeTimer?.cancel();
+    _storeTimer = Timer(const Duration(milliseconds: 700), _flushStore);
+  }
+
+  Future<void> _flushStore() async {
+    if (_storePending.isEmpty) return;
+    try {
+      final f = File('$_storeDir/store.json');
+      Map<String, dynamic> cur = {};
+      try {
+        if (await f.exists()) {
+          final m = jsonDecode(await f.readAsString());
+          if (m is Map) cur = Map<String, dynamic>.from(m);
+        }
+      } catch (_) {}
+      cur.addAll(_storePending);
+      _storePending.clear();
+      await f.writeAsString(jsonEncode(cur), flush: true);
+    } catch (_) {}
   }
 
   // ---------------- local page server ----------------
@@ -547,6 +600,13 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
               allowFileAccessFromFileURLs: true,
               allowUniversalAccessFromFileURLs: true,
             ),
+            initialUserScripts: UnmodifiableListView([
+              if (_storeJs.isNotEmpty)
+                UserScript(
+                  source: _storeJs,
+                  injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+                ),
+            ]),
             onWebViewCreated: (c) {
               _web = c;
               c.addJavaScriptHandler(
@@ -572,6 +632,11 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
                 return null;
               });
               c.addJavaScriptHandler(handlerName: 'shellVer', callback: (args) => kShellVer);
+              c.addJavaScriptHandler(handlerName: 'storeSave', callback: (args) {
+                final m = (args.isNotEmpty && args[0] is Map) ? args[0] as Map : {};
+                _onStoreSave((m['k'] ?? '').toString(), (m['v'] ?? '').toString());
+                return null;
+              });
             },
             onLoadStop: (c, url) {
               _js('window.__tasmeeSR&&window.__tasmeeSR.status("origin:127.0.0.1:$_port")');

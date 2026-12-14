@@ -1,7 +1,7 @@
 name: tasmee_app_v2
 description: تسميع - نسخة ٢ (نموذج قرآني محلي للتجربة)
 publish_to: none
-version: 2.0.2+3
+version: 2.0.3+4
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -12,6 +12,7 @@ dependencies:
   flutter_inappwebview: ^6.1.5
   speech_to_text: ^7.0.0
   record: ^7.2.0
+  path_provider: ^2.1.4
   wakelock_plus: ^1.2.8
 
 dev_dependencies:

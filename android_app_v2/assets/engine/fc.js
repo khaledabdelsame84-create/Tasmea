@@ -6,6 +6,40 @@
   'use strict';
   if (window.__fcEngine) return;
   var SRV = '';
+  /* ---- the page's own storage, made safe ----
+     The page keeps its report history, settings, mistake log and paused session in
+     localStorage. That storage belongs to the address the page is served on, so if the
+     address ever changes the report reads nothing. The app keeps a copy of those four keys
+     and writes them back before the page's own script runs. */
+  var KEYS = ['tas16_history', 'tas16_settings', 'tas16_mistakes', 'tas16_session'];
+  var storeOk = true, storeErr = '', lastSent = {};
+  function lsTest() {
+    try { localStorage.setItem('__fcProbe', '1'); localStorage.removeItem('__fcProbe'); return true; }
+    catch (e) { storeErr = String((e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : e)); return false; }
+  }
+  function storeRestore() {
+    try {
+      var b = window.__tasmeaStore || {};
+      for (var i = 0; i < KEYS.length; i++) {
+        var k = KEYS[i];
+        if (b[k] != null && localStorage.getItem(k) === null) localStorage.setItem(k, b[k]);
+      }
+    } catch (e) { storeOk = false; storeErr = String(e && e.message ? e.message : e); }
+  }
+  storeOk = lsTest();
+  storeRestore();
+  function storeMirror() {
+    for (var i = 0; i < KEYS.length; i++) {
+      var k = KEYS[i], v = null;
+      try { v = localStorage.getItem(k); } catch (e) { continue; }
+      if (v !== null && v !== lastSent[k]) {
+        lastSent[k] = v;
+        try { window.flutter_inappwebview.callHandler('storeSave', { k: k, v: v }); } catch (e) {}
+      }
+    }
+  }
+  setInterval(storeMirror, 3000);
+  try { window.addEventListener('pagehide', storeMirror); document.addEventListener('visibilitychange', storeMirror); } catch (e) {}
   var KEY = 'tasmee_engine';
   var SAMPLE_RATE = 16000;
   var CAP_SECONDS = 16;          // أطول مقطع يُفكّ كاملًا قبل أن يُقفل كنتيجة نهائية
@@ -58,9 +92,83 @@
     });
     paintRow();
   }
-  setInterval(ensureRow, 900);
-  if (document.readyState !== 'loading') ensureRow();
-  else document.addEventListener('DOMContentLoaded', ensureRow);
+  /* the report tab must never look empty without saying why: while a session is paused,
+     nothing is written to the report yet, and only «إنهاء» records it */
+  var lastHistLen = -1, savedAt = 0;
+  function histLen() {
+    try { return (JSON.parse(localStorage.getItem('tas16_history') || '[]') || []).length; } catch (e) { return -1; }
+  }
+  function reportHint() {
+    try {
+      var sec = document.getElementById('view-progress');
+      if (!sec) return;
+      var el = document.getElementById('fcPausedHint');
+      var n = histLen();
+      if (lastHistLen >= 0 && n > lastHistLen) savedAt = Date.now();
+      lastHistLen = n;
+      var on = false;
+      try { on = (typeof paused !== 'undefined') && paused === true; } catch (e) { on = false; }
+      var justSaved = savedAt && (Date.now() - savedAt) < 7000;
+      if (!on && !justSaved) { if (el) el.style.display = 'none'; return; }
+      if (!on && justSaved) {
+        var t2 = 'تم حفظ الجلسة في التقرير ✓';
+        if (!el) {
+          el = document.createElement('p'); el.id = 'fcPausedHint'; el.className = 'small';
+          el.style.cssText = 'margin:10px 2px 0;padding:9px 12px;border-radius:10px;background:#e8f5ec;' +
+            'color:#14532d;border:1px solid #b7ddc2;line-height:1.5';
+          sec.insertBefore(el, sec.firstChild);
+        }
+        el.style.cssText = 'margin:10px 2px 0;padding:9px 12px;border-radius:10px;background:#e8f5ec;' +
+          'color:#14532d;border:1px solid #b7ddc2;line-height:1.5';
+        if (el.textContent !== t2) el.textContent = t2;
+        el.style.display = 'block';
+        return;
+      }
+      var text = 'عندك جلسة متوقفة عند آخر كلمة — اضغط ⏹ إنهاء لحسابها في التقرير.';
+      if (!storeOk) text = 'تعذر حفظ الجلسات على الجهاز (' + storeErr + ') — الجلسة محفوظة داخل التطبيق.';
+      try {
+        var w = curWord();
+        if (w && w.t) text = 'عندك جلسة متوقفة عند كلمة «' + w.t + '» — ' + wHere(w) + ' — اضغط ⏹ إنهاء لحسابها في التقرير.';
+      } catch (e) {}
+      if (!el) {
+        el = document.createElement('p');
+        el.id = 'fcPausedHint';
+        el.className = 'small';
+        el.style.cssText = 'margin:10px 2px 0;padding:9px 12px;border-radius:10px;background:#fff8e1;' +
+          'color:#5a4300;border:1px solid #e6d7a6;line-height:1.5';
+        sec.insertBefore(el, sec.firstChild);
+      }
+      if (el.textContent !== text) el.textContent = text;
+      el.style.cssText = 'margin:10px 2px 0;padding:9px 12px;border-radius:10px;background:#fff8e1;' +
+        'color:#5a4300;border:1px solid #e6d7a6;line-height:1.5';
+      el.style.display = 'block';
+    } catch (e) {}
+  }
+  /* one plain line he can read out if a report ever looks empty again */
+  function diagLine() {
+    try {
+      var card = document.getElementById('verCard');
+      if (!card) return;
+      var el = document.getElementById('fcDiag');
+      var n = 0;
+      try { n = (JSON.parse(localStorage.getItem('tas16_history') || '[]') || []).length; } catch (e) { n = -1; }
+      var text = 'التخزين: ' + (storeOk ? 'يعمل' : 'لا يعمل (' + storeErr + ')') +
+        ' · العنوان: ' + location.host + ' · الجلسات المحفوظة: ' + n +
+        ' · آخر إرسال: ' + (Object.keys(lastSent).length ? 'تم' : 'لا شيء بعد');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'fcDiag';
+        el.className = 'setrow';
+        el.style.cssText = 'flex-wrap:wrap;gap:4px';
+        card.appendChild(el);
+      }
+      if (el.textContent !== text) el.textContent = text;
+    } catch (e) {}
+  }
+  function tick() { ensureRow(); reportHint(); diagLine(); storeMirror(); }
+  setInterval(tick, 900);
+  if (document.readyState !== 'loading') tick();
+  else document.addEventListener('DOMContentLoaded', tick);
 
   /* ---------------- fft + mel ---------------- */
   function fft(re, im) {
