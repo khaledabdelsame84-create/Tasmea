@@ -3213,11 +3213,11 @@ $('readscroll').addEventListener('click',e=>{
   if(nx<0||nx>1||ny<0||ny>1)return;
   const ay=hitAyah(readPage,nx,ny);
   if(!ay){ sayNoMarks(); return }   /* no index for this page yet: say so, never swallow the tap */
-  if(activeMark){ toggleMark(ay.s,ay.a,readPage,activeMark); renderReadPage(); flashAyah(ay); return }
+  if(activeMark){ toggleMark(ay.s,ay.a,readPage,activeMark); refreshAyahMarks(); flashAyah(ay); return }
   const bm=bmGet();
-  if(bm&&bm.sura===ay.s&&bm.ayah===ay.a){ STORE.del('bookmark'); renderReadPage(); flashAyah(ay,true); return }
+  if(bm&&bm.sura===ay.s&&bm.ayah===ay.a){ STORE.del('bookmark'); refreshAyahMarks(); flashAyah(ay,true); return }
   STORE.set('bookmark',{sura:ay.s,ayah:ay.a,page:readPage,juz:PG.pages[readPage-1].juz,ts:Date.now()});
-  renderReadPage(); flashAyah(ay);
+  refreshAyahMarks(); flashAyah(ay);
 });
 let sayT=0;
 function sayNoMarks(){
@@ -3232,6 +3232,13 @@ function flashAyah(ay,cleared){
   const m=markAt(ay.s,ay.a);
   el.textContent=snameShort(ay.s-1)+' '+arD(ay.a)+(cleared?' — أُزيلت العلامة':(m?(' — '+MARKS[m.kind].name):''));
   el.classList.add('on'); clearTimeout(sayT); sayT=setTimeout(()=>el.classList.remove('on'),1800);
+}
+/* redraw the marks without rebuilding the plate: rebuilding the <img> on every tap reloaded the
+   page image and, on a slow connection, swallowed the next tap while it loaded */
+function refreshAyahMarks(){
+  const wrap=$('readtext')?$('readtext').querySelector('.platewrap'):null; if(!wrap)return;
+  wrap.querySelectorAll('.aymk').forEach(x=>x.remove());
+  try{drawAyahMarks()}catch(_){}
 }
 /* the marks he set on this page, drawn on the ayat's own rosettes */
 function drawAyahMarks(){
