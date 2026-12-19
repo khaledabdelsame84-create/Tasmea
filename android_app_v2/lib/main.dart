@@ -18,15 +18,13 @@ import 'shim.dart';
 
 /// نسخة ٢: نفس الصفحة، لكن الصفحة تُخدَم من داخل التطبيق (assets) لا من الموقع،
 /// والنموذج القرآني (132 ميجا) مرفق داخل الـAPK. المحرّك الحالي باقٍ كمفتاح بديل.
-const String kShellVer = '2.0.6 (7)';
+const String kShellVer = '2.0.7 (8)';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   /* القراءة بالوضع الأفقي: التطبيق يدور مع الهاتف (كان مقفولًا على الوضع الرأسي) */
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
   ]);
   runApp(const TasmeeV2App());
 }
@@ -637,6 +635,18 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
                 return null;
               });
               c.addJavaScriptHandler(handlerName: 'shellVer', callback: (args) => kShellVer);
+              c.addJavaScriptHandler(handlerName: 'orient', callback: (args) {
+                final m = (args.isNotEmpty && args[0] is Map) ? args[0] as Map : {};
+                final mode = (m['mode'] ?? 'portrait').toString();
+                SystemChrome.setPreferredOrientations(mode == 'sensor'
+                    ? <DeviceOrientation>[
+                        DeviceOrientation.portraitUp,
+                        DeviceOrientation.landscapeLeft,
+                        DeviceOrientation.landscapeRight,
+                      ]
+                    : <DeviceOrientation>[DeviceOrientation.portraitUp]);
+                return mode;
+              });
               c.addJavaScriptHandler(handlerName: 'storeSave', callback: (args) {
                 final m = (args.isNotEmpty && args[0] is Map) ? args[0] as Map : {};
                 _onStoreSave((m['k'] ?? '').toString(), (m['v'] ?? '').toString());

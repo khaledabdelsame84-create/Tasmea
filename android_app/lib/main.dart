@@ -19,8 +19,6 @@ void main() {
   /* القراءة بالوضع الأفقي: التطبيق يدور مع الهاتف (كان مقفولًا على الوضع الرأسي) */
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
   ]);
   runApp(const TasmeeApp());
 }
@@ -61,7 +59,7 @@ class _TasmeePageState extends State<TasmeePage> {
   int _failStreak = 0;
   int _emptyStreak = 0;
   bool _started = false;
-  static const String kShellVer = '1.2.7 (17)';
+  static const String kShellVer = '1.2.8 (18)';
 
   @override
   void initState() {
@@ -361,6 +359,23 @@ class _TasmeePageState extends State<TasmeePage> {
                   final u = (m['url'] ?? kPagesUrl).toString();
                   _openInChrome(u);
                   return null;
+                },
+              );
+              c.addJavaScriptHandler(
+                handlerName: 'orient',
+                callback: (args) {
+                  final m = (args.isNotEmpty && args[0] is Map)
+                      ? args[0] as Map
+                      : {};
+                  final mode = (m['mode'] ?? 'portrait').toString();
+                  SystemChrome.setPreferredOrientations(mode == 'sensor'
+                      ? <DeviceOrientation>[
+                          DeviceOrientation.portraitUp,
+                          DeviceOrientation.landscapeLeft,
+                          DeviceOrientation.landscapeRight,
+                        ]
+                      : <DeviceOrientation>[DeviceOrientation.portraitUp]);
+                  return mode;
                 },
               );
               c.addJavaScriptHandler(
