@@ -61,7 +61,7 @@ class _TasmeePageState extends State<TasmeePage> {
   int _failStreak = 0;
   int _emptyStreak = 0;
   bool _started = false;
-  static const String kShellVer = '1.2.3 (13)';
+  static const String kShellVer = '1.2.5 (15)';
 
   @override
   void initState() {
