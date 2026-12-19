@@ -34,7 +34,7 @@ select,input{font-size:calc(16px*var(--fs,1));font-family:Tahoma,Arial,sans-seri
 .hidden{display:none!important}
 
 /* ---------- layout ---------- */
-#apphead{flex:0 0 auto;z-index:20;background:var(--head-bg);color:var(--head-fg);box-shadow:0 2px 8px #0003}
+#apphead{position:relative;flex:0 0 auto;z-index:20;background:var(--head-bg);color:var(--head-fg);box-shadow:0 2px 8px #0003}
 #apphead .ttl{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 8px 2px}
 #apphead .ttl h1{font-size:calc(15px*var(--fs,1));margin:0;font-weight:700}
 #apphead .ttl .riwaya{font-size:calc(11px*var(--fs,1));background:#ffffff2a;border-radius:8px;padding:1px 8px}
@@ -76,6 +76,36 @@ body.fs-l #selbar select{padding:4px 3px}
 #views{flex:1 1 auto;overflow:hidden;position:relative}
 .view{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:8px 10px calc(190px*var(--ts,1));display:none}
 .view.on{display:block}
+/* ---------- reading mode (v17.48) ---------- */
+#view-read{padding:0 0 calc(56px*var(--ts,1))}
+#view-read.on{display:flex;flex-direction:column}
+#readscroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:8px 10px 6px}
+#readbar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:6px 10px 10px;border-top:1px solid var(--line);background:var(--card-bg)}
+#readbar button{border:0;border-radius:11px;background:var(--sec-bg);color:var(--sec-fg);font-weight:700;font-size:calc(14px*var(--fs,1));min-height:calc(46px*var(--ts,1));padding:0 12px}
+#readbar .rnav{flex:0 0 auto;padding:0 10px;font-size:calc(13.5px*var(--fs,1))}
+#readbar .rmid{flex:1 1 auto;text-align:center;font-weight:800;color:var(--green-500);font-size:calc(15px*var(--fs,1))}
+#readbar .rmid{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#readbar .rmid small{display:block;font-weight:600;color:var(--dim);font-size:calc(11.5px*var(--fs,1));white-space:nowrap}
+#readbar .rbmb{background:transparent;border:1.5px solid var(--gold);color:var(--green-500)}
+body.theme-b #readbar .rmid{color:var(--gold-soft)}
+body.theme-b #readbar .rbmb{color:var(--gold-soft)}
+#view-read .ayw .num{cursor:pointer}
+#view-read .ay.bm{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 22%,transparent));border-radius:8px}
+.bmnum{background:var(--gold);color:#241c05!important;border-radius:9px;padding:1px 8px;font-weight:800;white-space:nowrap}
+/* ---------- reading mode: printed mushaf page (v17.49) ---------- */
+#readtext .mpage{background:#fffaf0;border:1.5px solid #d9c9a3;border-radius:10px;padding:10px 12px 8px;box-shadow:0 1px 5px #7a5c2218}
+#readtext .mh{display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid #d8c79f;padding-bottom:5px;margin-bottom:8px;font-weight:800;color:#7a5c10;font-size:calc(13px*var(--fs,1))}
+#readtext .mh .mj{background:#f3e8c8;border-radius:7px;padding:1px 8px}
+#readtext .mb{font-family:"Amiri","Noto Naskh Arabic","Traditional Arabic",serif;font-size:calc(22px*var(--fs,1));line-height:2.15;text-align:justify;text-align-last:justify;color:#1f1a10;word-spacing:.06em}
+#readtext .mb .bsm{display:block;text-align:center;margin:2px 0 6px;color:#4a3a22}
+#readtext .mb .smark{display:block;text-align:center;text-align-last:center;font-weight:800;color:#7a5c10;font-size:calc(17px*var(--fs,1));margin:8px 0 4px}
+#readtext .mb .mnum{display:inline-flex;align-items:center;justify-content:center;min-width:calc(24px*var(--fs,1));height:calc(24px*var(--fs,1));border:1.4px solid #b08d1e;border-radius:50%;font-size:calc(12px*var(--fs,1));color:#7a5c10;background:#fffaf0;padding:0 4px;line-height:1;margin:0 3px;vertical-align:middle;font-family:Tahoma,Arial,sans-serif}
+#readtext .mb .stop{background:#f6e2a855;border-radius:6px}
+#readtext .mb .stop .mnum{background:#c9a227;color:#241c05;border-color:#a8861c}
+#readtext .mfoot{text-align:center;border-top:1.5px solid #d8c79f;margin-top:8px;padding-top:5px;font-weight:800;color:#7a5c10;font-size:calc(13px*var(--fs,1))}
+
+#readOpenApp{display:block;width:100%;margin-top:8px;min-height:calc(42px*var(--ts,1));border:1px dashed var(--line);background:transparent;color:var(--dim);border-radius:11px;font-size:calc(13px*var(--fs,1))}
+
 /* ---------- report: per-entry delete + clear all (v17.47) ---------- */
 .hrow{align-items:center}
 .hside{display:flex;align-items:center;gap:6px;flex:0 0 auto}
@@ -86,7 +116,9 @@ body.fs-l #selbar select{padding:4px 3px}
 
 /* ---------- start screen (v17.47) ---------- */
 body.startmode #selbar,body.startmode #strip,body.startmode #headrow,
-body.startmode #modebar,body.startmode #pageNote{display:none!important}
+body.startmode #modebar,body.startmode #pageNote,
+body.readmode #selbar,body.readmode #strip,body.readmode #headrow,
+body.readmode #modebar,body.readmode #pageNote{display:none!important}
 #view-start{padding:0}
 #view-start.on{display:flex;flex-direction:column}
 #view-start .swrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 16px 10px}
@@ -96,6 +128,14 @@ body.startmode #modebar,body.startmode #pageNote{display:none!important}
 #view-start .sbtn{border:0;border-radius:14px;min-height:calc(68px*var(--ts,1));font-size:calc(21px*var(--fs,1));font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px}
 #view-start .sbtn .ic{font-size:calc(23px*var(--fs,1))}
 #startTasmee{background:var(--primary);color:#fff;box-shadow:0 5px 14px #0000002e}
+
+/* ---------- home button (v17.49) ---------- */
+#homeBtn{position:absolute;top:5px;left:6px;width:calc(34px*var(--ts,1));height:calc(34px*var(--ts,1));padding:0;border:0;border-radius:10px;background:#ffffff24;color:var(--head-fg);font-size:calc(15px*var(--fs,1));line-height:1;display:flex;align-items:center;justify-content:center}
+body.theme-a #homeBtn,body.theme-c #homeBtn{background:#00000010}
+body.startmode #homeBtn{display:none}
+/* reading mode is the mushaf only: no tab bar, no action row */
+body.readmode #tabs{display:none}
+body.readmode #view-read{padding-bottom:0}
 #view-start #startQuran{background:var(--card-bg);color:var(--green-500);border:2px solid var(--gold);box-shadow:0 5px 14px #c9a22726}
 body.theme-b #startTasmee{color:#1a1405}
 body.theme-b #startQuran{color:var(--gold-soft)}
@@ -305,6 +345,7 @@ window.addEventListener('load',function(){setTimeout(__tasWd,2500)});
 setTimeout(__tasWd,12000);
 </script>
 <header id="apphead">
+  <button id="homeBtn" aria-label="الرئيسية" title="الرئيسية">🏠</button>
   <div class="ttl">
     <h1>📖 تسميع — مراجعة الحفظ</h1>
     <span class="riwaya" id="riwayaTag">حفص</span>
@@ -338,6 +379,19 @@ setTimeout(__tasWd,12000);
 </header>
 
 <div id="views">
+
+  <!-- ================= قراءة (v17.48) ================= -->
+  <section class="view" id="view-read">
+    <div id="readscroll"><div class="card" id="readcard"><div id="readtext"></div></div>
+      <button id="readOpenApp">🌐 افتح تطبيق المصحف (com.tmkeen.alquran)</button>
+    </div>
+    <div id="readbar">
+      <button class="rbmb" id="rdBm" aria-label="العلامة">🔖</button>
+      <button class="rnav" id="rdPrev" aria-label="الصفحة السابقة">السابق</button>
+      <div class="rmid" id="rdMid">—<small>—</small></div>
+      <button class="rnav" id="rdNext" aria-label="الصفحة التالية">التالي</button>
+    </div>
+  </section>
   <!-- ================= start (v17.47) ================= -->
   <section class="view" id="view-start">
     <div class="swrap">
@@ -804,6 +858,7 @@ function suraData(i){ return SET.riwaya==='warsh' ? {n:Q[i].n, name:Q[i].name, a
    spelled with the hamza on the alef. The Quran text itself is untouched. */
 const SURA_NAME_ALIAS={34:'سَبَأٍ',78:'النَّبَأِ'};
 function suraDisplayName(i){ const n=(Q[i]&&Q[i].name)||''; return SURA_NAME_ALIAS[i+1]||n.replace(/\u0627\u0653/g,'\u0622'); }
+function snameShort(i){ return sname(i).replace(/^سورة\s*/,'') }
 function sname(i){ return suraDisplayName(i).replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,'').replace(/ٱ/g,'ا'); }
 function p3(n){ return String(n).padStart(3,'0'); }
 function hasTimings(){ return SET.riwaya==='hafs' && (RECITERS.hafs.find(r=>r.id===SET.reciterHafs)||{}).timings; }
@@ -2286,8 +2341,9 @@ document.querySelectorAll('#tabs button').forEach(b=>{
   b.onclick=(e)=>{
     document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
     document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on', v.id===b.dataset.v));
+    if(document.getElementById('view-read')&&document.getElementById('view-read').classList.contains('on'))closeRead();
     if(b.dataset.v==='view-tasmee'&&onStart&&!window.__noPush){try{history.pushState({tasmee:'tasmee'},'')}catch(_){}}
-    onStart=false;document.body.classList.remove('startmode');
+    onStart=false;document.body.classList.remove('startmode');document.body.classList.remove('readmode');
     $('actions').style.display=(b.dataset.v==='view-tasmee')?'':'none';
     if(b.dataset.v!=='view-tasmee')errCardHide();
     if(e.isTrusted&&b.dataset.v==='view-tasmee'&&!running&&!paused&&sessMode!=='normal'){
@@ -2485,7 +2541,15 @@ function renderProgress(){
     const del='<button class="hdel" data-i="'+i+'" title="حذف هذه الجلسة" aria-label="حذف هذه الجلسة">🗑</button>';
     if(h.mode==='reading'){
       const dur=h.open?'بلا مدة مسجلة':(h.durSec<60?'أقل من دقيقة':arNum(Math.round(h.durSec/60))+' دقيقة');
-      return '<div class="listrow hrow"><span>'+dd+' — قراءة المصحف<br><span class="small">'+dur+' · بلا تسميع ولا أخطاء</span></span><span class="hside"><span class="pill">قراءة</span>'+del+'</span></div>';
+      let where='بلا تسميع ولا أخطاء';
+      if(h.pFrom){
+        const pg=(h.pFrom===h.pTo)?('صفحة '+arD(h.pFrom)):('صفحة '+arD(h.pFrom)+'–'+arD(h.pTo));
+        const jz=(h.jFrom===h.jTo)?('الجزء '+JUZ_ORD[h.jFrom-1]):('الجزء '+JUZ_ORD[h.jFrom-1]+'–'+JUZ_ORD[h.jTo-1]);
+        const rng=snameShort(h.ayFrom.s-1)+' '+arD(h.ayFrom.a)+(h.ayFrom.s===h.ayTo.s&&h.ayFrom.a===h.ayTo.a?'':' – '+(h.ayFrom.s===h.ayTo.s?'':snameShort(h.ayTo.s-1)+' ')+arD(h.ayTo.a));
+        where=pg+' · '+jz+' · الآيات في الصفحات: '+rng;
+        if(h.stop)where+='<br>توقفت عند: '+snameShort(h.stop.s-1)+' '+arD(h.stop.a);
+      }
+      return '<div class="listrow hrow"><span>'+dd+' — قراءة المصحف<br><span class="small">'+dur+'<br>'+where+'</span></span><span class="hside"><span class="pill">قراءة</span>'+del+'</span></div>';
     }
     const where=h.parts?('عدة مواضع'):(sname(h.sura-1)+' '+h.from+'–'+h.to);
     return '<div class="listrow hrow"><span>'+dd+' — '+(MODE_NAME[h.mode]||h.mode)+'<br><span class="small">'+where+' ('+(h.riwaya==='warsh'?'ورش':'حفص')+')</span></span><span class="hside"><span class="pill '+(h.pct>=90?'g':h.pct>=70?'y':'r')+'">'+h.pct+'٪</span>'+del+'</span></div>';
@@ -2802,14 +2866,21 @@ function openQuranApp(){
 /* the tab handler pushes the history entry (one per entry into tasmee), so a back from the
    recitation screen lands on the start screen instead of leaving the app */
 $('startTasmee').onclick=()=>{document.querySelector('#tabs button[data-v="view-tasmee"]').click()};
-$('startQuran').onclick=()=>openQuranApp();
+$('homeBtn').onclick=()=>{
+  try{closeRead()}catch(_){}
+  document.body.classList.remove('readmode');
+  try{history.replaceState({tasmee:'start'},'')}catch(_){}
+  showStart();
+};
+$('startQuran').onclick=()=>openRead(true);
 window.addEventListener('popstate',e=>{
   const st=e.state&&e.state.tasmee;
   if(st==='tasmee'){
     window.__noPush=1;
     document.querySelector('#tabs button[data-v="view-tasmee"]').click();
     window.__noPush=0;
-  } else showStart();
+  } else if(st==='read'){ openRead(false) }
+  else showStart();
 });
 
 /* ---------- reading sessions (v17.47) ----------
@@ -2821,6 +2892,13 @@ function readingStart(){ STORE.set('reading',{ts:Date.now()}) }
 function readingClose(){
   const p=STORE.get('reading',null); if(!p||!p.ts)return;
   STORE.del('reading');
+  if(p.kind==='mode'){
+    /* the app was killed while he was reading: we know the page he was on, not how long he stayed */
+    const pg=PG.pages[(p.page||1)-1];
+    HISTORY.push({ts:p.ts,mode:'reading',durSec:null,open:true,riwaya:SET.riwaya,pFrom:p.page||1,pTo:p.page||1,jFrom:pg?pg.juz:1,jTo:pg?pg.juz:1,ayFrom:{s:pg?pg.s:1,a:pg?pg.a:1},ayTo:{s:pg?pg.es:1,a:pg?pg.ea:1}});
+    saveHistory();try{renderProgress()}catch(_){}
+    return;
+  }
   const ms=Date.now()-p.ts;
   if(ms<5000)return;   /* a tap that bounced straight back is not a reading session */
   const open=ms>READING_CAP_MS;
@@ -2829,6 +2907,125 @@ function readingClose(){
   try{renderProgress()}catch(_){}
 }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') readingClose() });
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'){try{closeRead()}catch(_){}} });
+
+/* ================= reading mode (v17.48) =================
+   The mushaf page is the app's own page rendering: same PG.pages (Madani 604), same
+   .phead/.pfoot/.sbanner/.rubmark/.bsm classes, same theme and font scale. No microphone,
+   no scoring, no listening. A bookmark can be set on an ayah and is remembered. */
+let readPage=1, readFrom=0, readTo=0, readTs=0;
+function bmGet(){return STORE.get('bookmark',null)}
+function readPageAyahs(p){
+  const pg=PG.pages[p-1]; if(!pg)return [];
+  const out=[]; let s=pg.s, a=pg.a;
+  while(true){
+    out.push({s:s,a:a,t:suraData(s-1).a[a-1]||''});
+    if(s===pg.es&&a===pg.ea)break;
+    const sa=suraData(s-1);
+    if(a>=sa.a.length){s++;a=1;if(s>114)break}else a++;
+  }
+  return out;
+}
+function renderReadPage(){
+  const pg=PG.pages[readPage-1]; if(!pg){$('readtext').innerHTML='';return}
+  const bm=bmGet();
+  let body='';
+  let prevSura=-1;
+  for(const ay of readPageAyahs(readPage)){
+    if(ay.s!==prevSura){
+      if(prevSura!==-1||ay.a!==1)body+='</p><p class="mb">';
+      body+='<span class="smark">﴿ '+sname(ay.s-1)+' ﴾</span>';
+      if(ay.a===1&&ay.s!==1&&ay.s!==9)body+='<span class="bsm">'+basmalaText()+'</span>';
+      prevSura=ay.s;
+    }
+    const isBm=!!(bm&&bm.sura===ay.s&&bm.ayah===ay.a);
+    body+='<span class="maya'+(isBm?' stop':'')+'" data-s="'+ay.s+'" data-a="'+ay.a+'">'+ay.t+'<span class="mnum" data-s="'+ay.s+'" data-a="'+ay.a+'">'+arD(ay.a)+'</span></span> ';
+  }
+  const juzTxt='الجزء '+JUZ_ORD[pg.juz-1];
+  const suraTxt=(pg.s===pg.es)?sname(pg.s-1):(sname(pg.s-1)+' – '+sname(pg.es-1));
+  $('readtext').innerHTML='<div class="mpage">'+
+    '<div class="mh"><span class="mj">'+juzTxt+'</span><span>'+suraTxt+'</span></div>'+
+    '<div class="mb">'+body+'</div>'+
+    '<div class="mfoot">— '+arD(readPage)+' —</div></div>';
+  const p2=PG.pages[readPage-1];
+  $('rdMid').innerHTML='صفحة '+arD(readPage)+'<small>الجزء '+JUZ_ORD[p2.juz-1]+'</small>';
+  $('readscroll').scrollTop=0;
+}
+function readGo(p,fromUser){
+  readPage=Math.max(1,Math.min(604,p));
+  if(fromUser){ if(!readFrom)readFrom=readPage; readTo=readPage; if(readFrom>readPage)readFrom=readPage; if(readTo<readPage)readTo=readPage; }
+  renderReadPage();
+}
+function openRead(push){
+  if(push){try{history.pushState({tasmee:'read'},'')}catch(_){}}
+  onStart=false;document.body.classList.remove('startmode');document.body.classList.add('readmode');
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='view-read'));
+  $('actions').style.display='none';
+  try{errCardHide()}catch(_){}
+  const bm=bmGet();
+  readPage=bm?bm.page:readPage;
+  readFrom=readPage;readTo=readPage;readTs=Date.now();
+  STORE.set('reading',{ts:readTs,kind:'mode',page:readPage});
+  renderReadPage();
+}
+function closeRead(){
+  const pend=STORE.get('reading',null);
+  if(!pend||pend.kind!=='mode'||!readTs)return;
+  STORE.del('reading');
+  const ms=Date.now()-readTs;
+  if(ms<5000)return;
+  const open=ms>READING_CAP_MS;
+  const a=PG.pages[readFrom-1], b=PG.pages[readTo-1];
+  const bm=bmGet();
+  HISTORY.push({ts:readTs,mode:'reading',durSec:open?null:Math.round(ms/1000),open:open,riwaya:SET.riwaya,
+    pFrom:readFrom,pTo:readTo,jFrom:a.juz,jTo:b.juz,
+    ayFrom:{s:a.s,a:a.a},ayTo:{s:b.es,a:b.ea},
+    stop:(bm?{s:bm.sura,a:bm.ayah}:null)});
+  saveHistory();readTs=0;
+  try{renderProgress()}catch(_){}
+}
+function openQuranExtern(){
+  const bridge=window.flutter_inappwebview&&window.flutter_inappwebview.callHandler;
+  if(bridge){
+    Promise.resolve(shellCall('openQuran',{pkg:QURAN_PKG,url:QURAN_PLAY})).then(r=>{
+      if(r==='app'){STORE.set('reading',{ts:Date.now(),kind:'app'});return}
+      if(r==='play')return;
+      shellCall('openChrome',{url:QURAN_PLAY});
+    }).catch(()=>shellCall('openChrome',{url:QURAN_PLAY}));
+    return;
+  }
+  try{window.open(QURAN_PLAY,'_blank','noopener')}catch(_){location.href=QURAN_PLAY}
+}
+$('rdPrev').onclick=()=>readGo(readPage-1,true);
+$('rdNext').onclick=()=>readGo(readPage+1,true);
+/* tapping an ayah number is how the marker is set: it lands on that ayah, shows at once, and
+   survives restarts (tas16_bookmark). The 🔖 button jumps to the marked page, or clears it. */
+$('readtext').addEventListener('click',e=>{
+  const n=e.target.closest&&e.target.closest('[data-a]'); if(!n)return;
+  const bm=bmGet();
+  const same=bm&&bm.sura===+n.dataset.s&&bm.ayah===+n.dataset.a;
+  if(same){ STORE.del('bookmark'); renderReadPage(); return }   /* tap the marked ayah again to clear it */
+  STORE.set('bookmark',{sura:+n.dataset.s,ayah:+n.dataset.a,page:readPage,juz:PG.pages[readPage-1].juz,ts:Date.now()});
+  renderReadPage();
+});
+$('rdBm').onclick=()=>{
+  const bm=bmGet(); if(!bm){alert('اضغط رقم الآية التي وقفت عندها لوضع العلامة.');return}
+  if(bm.page!==readPage){readGo(bm.page,true);return}
+  if(confirm('حذف العلامة من هذه الآية؟')){STORE.del('bookmark');renderReadPage()}
+};
+$('readOpenApp').onclick=()=>openQuranExtern();
+(function(){
+  const el=$('readscroll'); let x0=0,y0=0,t0=0;
+  el.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now()},{passive:true});
+  el.addEventListener('touchend',e=>{
+    const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+    if(Date.now()-t0<700&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.6){
+      /* RTL: a swipe to the right turns forward */
+      if(dx>0)readGo(readPage+1,true); else readGo(readPage-1,true);
+    }
+  },{passive:true});
+})();
 
 /* ---------- boot ---------- */
 function boot(){
