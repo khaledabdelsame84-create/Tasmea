@@ -1,5 +1,5 @@
 /* tasmee service worker — shell cache + downloaded audio cache (offline mode). */
-const CACHE = 'tasmee-v17-78';
+const CACHE = 'tasmee-v17-79';
 const AUDIO = 'tas16-audio';
 const PLATES = 'tas16-plates';   /* the printed mushaf pages he has opened, kept on the device */
 const SHELL = [
@@ -17,6 +17,9 @@ self.addEventListener('install', (e) => {
       .then((c) => Promise.all(SHELL.map((u) => fetch(new Request(u, { cache: 'reload' }))
         .then((r) => (r && r.ok ? c.put(u, r) : null)).catch(() => null))))
       .then(() => self.skipWaiting())
+      /* if the install fails, drop the half-written cache of this version: the previous worker
+         keeps serving and nothing is left behind that a later install could trip over */
+      .catch((err) => caches.delete(CACHE).then(() => { throw err }))
   );
 });
 
