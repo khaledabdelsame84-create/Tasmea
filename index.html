@@ -3172,7 +3172,8 @@ $('readscroll').addEventListener('click',e=>{
   const r=img.getBoundingClientRect(); if(!r.width||!r.height)return;
   const nx=(e.clientX-r.left)/r.width, ny=(e.clientY-r.top)/r.height;
   if(nx<0||nx>1||ny<0||ny>1)return;
-  const ay=hitAyah(readPage,nx,ny); if(!ay)return;
+  const ay=hitAyah(readPage,nx,ny);
+  if(!ay){ sayNoMarks(); return }   /* no index for this page yet: say so, never swallow the tap */
   if(activeMark){ toggleMark(ay.s,ay.a,readPage,activeMark); renderReadPage(); flashAyah(ay); return }
   const bm=bmGet();
   if(bm&&bm.sura===ay.s&&bm.ayah===ay.a){ STORE.del('bookmark'); renderReadPage(); flashAyah(ay,true); return }
@@ -3180,6 +3181,12 @@ $('readscroll').addEventListener('click',e=>{
   renderReadPage(); flashAyah(ay);
 });
 let sayT=0;
+function sayNoMarks(){
+  let el=$('rdSay');
+  if(!el){el=document.createElement('div');el.id='rdSay';document.body.appendChild(el)}
+  el.textContent='العلامات غير متاحة في هذه الصفحة بعد';
+  el.classList.add('on'); clearTimeout(sayT); sayT=setTimeout(()=>el.classList.remove('on'),2200);
+}
 function flashAyah(ay,cleared){
   let el=$('rdSay');
   if(!el){el=document.createElement('div');el.id='rdSay';document.body.appendChild(el)}
