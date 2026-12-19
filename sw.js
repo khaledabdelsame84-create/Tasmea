@@ -1,5 +1,5 @@
 /* tasmee service worker — shell cache + downloaded audio cache (offline mode). */
-const CACHE = 'tasmee-v17-72';
+const CACHE = 'tasmee-v17-73';
 const AUDIO = 'tas16-audio';
 const PLATES = 'tas16-plates';   /* the printed mushaf pages he has opened, kept on the device */
 const SHELL = [
