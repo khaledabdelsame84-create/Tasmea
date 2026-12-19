@@ -160,6 +160,10 @@ body.readmode #apphead{display:none}
 body.readmode #view-read{padding:0}
 body.readmode #readscroll{padding:0;overflow-y:auto;overflow-x:hidden;background:#fdf8ec;display:flex;align-items:center;justify-content:center;min-height:100%}
 #readtext .platewrap{position:relative;line-height:0}
+#readtext .aymk{position:absolute;width:7.6%;height:5.4%;transform:translate(-50%,-50%);border:2.5px solid #c9a227;border-radius:50%;box-sizing:border-box;pointer-events:none;box-shadow:0 0 0 1.5px #fffaf0}
+#readtext .aymk.bmk{border-color:#0a3026;border-width:3px;border-radius:8px}
+#rdSay{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px*var(--ts,1));background:#0a3026e6;color:#fff;border-radius:10px;padding:6px 12px;font-size:calc(12.5px*var(--fs,1));z-index:60;opacity:0;transition:opacity .18s;pointer-events:none}
+#rdSay.on{opacity:1}
 #readtext .plate{width:100%;display:block}
 /* two ways to show the plate, switchable at runtime from إعدادات — his pick is a setting, not a rebuild:
    fill = the page fills the width (bigger letters, the page scrolls), full = the whole page on screen */
@@ -3003,6 +3007,7 @@ function renderReadPage(){
   const bm=bmGet();
   const b=$('rdBm'); if(b)b.classList.toggle('on',!!(bm&&bm.page===readPage));
   $('readscroll').scrollTop=0;
+  try{drawAyahMarks()}catch(_){}
 }
 function plateURL(p){ return 'https://raw.githubusercontent.com/batoulapps/quran-svg/main/svg/'+String(p).padStart(3,'0')+'.svg' }
 function readGo(p,fromUser){
@@ -3070,12 +3075,44 @@ function openQuranExtern(){
 }
 $('rdPrev').onclick=()=>readGo(readPage-1,true);
 $('rdNext').onclick=()=>readGo(readPage+1,true);
+/* ---------- per-ayah hit index (v17.50) ----------
+   The plate files carry no ayah layer — no ids, no groups, nothing to hit-test — so the index
+   stores where each ayah's rosette sits, as a fraction of the plate image, in reading order
+   (rows top to bottom, right to left inside a row). The rosettes are the only mint-green shapes
+   on the page, which is how they were found: threshold that colour, take connected components,
+   keep the ones the size of a rosette. Each page's count was checked against the page's ayah
+   list before being written here; a page with no index takes no taps rather than guessing. */
+const AYAH_HITS={2:[[0.6163,0.4246],[0.6169,0.464],[0.5029,0.5022],[0.3105,0.5405],[0.4192,0.6186]],3:[[0.6273,0.209],[0.2924,0.2595],[0.1366,0.3083],[0.5924,0.4059],[0.275,0.4555],[0.2378,0.5051],[0.2983,0.5539],[0.232,0.6531],[0.4291,0.7507],[0.4994,0.7995],[0.1366,0.8475]],4:[[0.3215,0.209],[0.5808,0.2578],[0.3797,0.3562],[0.6645,0.5035],[0.4285,0.5527],[0.7692,0.7011],[0.6936,0.7995],[0.2564,0.8475]],135:[[0.4494,0.257],[0.4773,0.3554],[0.3715,0.4042],[0.4692,0.5018],[0.5797,0.5506],[0.2087,0.6491],[0.232,0.6987],[0.4843,0.7483],[0.1378,0.8459]],136:[[0.5895,0.2066],[0.4622,0.4518],[0.3064,0.6482],[0.318,0.6979],[0.2599,0.8451]],137:[[0.4134,0.2082],[0.1366,0.257],[0.4762,0.3554],[0.6297,0.453],[0.1366,0.5018],[0.3564,0.6003],[0.5901,0.7467],[0.1366,0.8451]],604:[[0.6738,0.2586],[0.4808,0.2586],[0.2634,0.2586],[0.4041,0.3074],[0.6122,0.4555],[0.3843,0.4559],[0.6564,0.5051],[0.2634,0.5051],[0.3977,0.5523],[0.575,0.7011],[0.3221,0.7011],[0.336,0.7511],[0.7506,0.7515],[0.3645,0.7987],[0.4203,0.8491]]};
+function pageAyahs(p){
+  const g=PG.pages[p-1]; if(!g)return [];
+  const out=[]; let s=g.s,a=g.a;
+  while(s<g.es||(s===g.es&&a<=g.ea)){ out.push({s:s,a:a}); a++; if(a>suraData(s-1).a.length){s++;a=1} }
+  return out;
+}
+function hitAyah(p,nx,ny){
+  const h=AYAH_HITS[p]; if(!h||!h.length)return null;
+  const ay=pageAyahs(p); if(ay.length!==h.length)return null;   /* counts must agree or we do not guess */
+  /* rows: rosettes within 1.2% of the same height belong to one line */
+  const rows=[]; h.forEach((x,i)=>{const r=rows.find(r=>Math.abs(r.y-x[1])<0.012);if(r)r.items.push(i);else rows.push({y:x[1],items:[i]})});
+  rows.sort((a,b)=>a.y-b.y); rows.forEach(r=>r.items.sort((i,j)=>h[j][0]-h[i][0]));
+  const order=[].concat.apply([],rows.map(r=>r.items));
+  const rowOf=i=>rows.findIndex(r=>r.items.indexOf(i)>=0);
+  /* the tap belongs to the first rosette it comes before: either on a line above it, or on its
+     own line to the right of it (Arabic runs right to left) */
+  for(const i of order){
+    const ry=rows[rowOf(i)].y;
+    if(ny<ry-0.015) return ay[i];
+    if(Math.abs(ny-ry)<=0.015 && nx>h[i][0]) return ay[i];
+  }
+  return ay[order[order.length-1]];                 /* past the last rosette: the last ayah */
+}
 /* tapping an ayah number is how the marker is set: it lands on that ayah, shows at once, and
    survives restarts (tas16_bookmark). The 🔖 button jumps to the marked page, or clears it. */
 /* ---------- four-colour ayah marks (v17.50) ----------
-   colours chosen against the plate: the page paper is #fffaf0, the frame is mint green,
-   the ayah rosettes are gold #c9a227 — so the four are blue, red, violet and deep teal,
-   all dark enough to read on cream and none of them confusable with the gold or the green. */
+   colours chosen against the plate as it actually prints: the paper is #fffaf0, the frame and
+   the ayah rosettes are the same mint green (#bfe8c1), the text and the numerals inside the
+   rosettes are #231f20. So the four are blue, red, violet and deep teal: all dark enough to
+   read on cream, and none of them close to the mint or to the ink. */
 const MARKS={read:{name:'علامة القراءة',c:'#1f6feb'},err:{name:'علامة الخطأ',c:'#c0392b'},rep:{name:'علامة الإعادة',c:'#7b4fbf'},mem:{name:'علامة الحفظ',c:'#0e7490'}};
 let activeMark=null;
 function marksGet(){const a=STORE.get('marks',[]);return Array.isArray(a)?a:[]}
@@ -3126,16 +3163,51 @@ function showCtl(){
   clearTimeout(ctlTimer);
   ctlTimer=setTimeout(()=>document.body.classList.add('hidectl'),4000);
 }
+/* a tap on the plate: the plate has no ayah nodes, so the tap is turned into an ayah by the
+   rosette index above — same behaviour as before (mark if a mark is picked, otherwise the
+   bookmark), but it lands on the ayah under the finger instead of a text node. */
 $('readscroll').addEventListener('click',e=>{
   if(document.body.classList.contains('hidectl')){ showCtl(); return }
-  const n=e.target.closest&&e.target.closest('[data-a]'); if(!n)return;
-  if(activeMark){ toggleMark(+n.dataset.s,+n.dataset.a,readPage,activeMark); return }
+  const img=$('plate'); if(!img)return;
+  const r=img.getBoundingClientRect(); if(!r.width||!r.height)return;
+  const nx=(e.clientX-r.left)/r.width, ny=(e.clientY-r.top)/r.height;
+  if(nx<0||nx>1||ny<0||ny>1)return;
+  const ay=hitAyah(readPage,nx,ny); if(!ay)return;
+  if(activeMark){ toggleMark(ay.s,ay.a,readPage,activeMark); renderReadPage(); flashAyah(ay); return }
   const bm=bmGet();
-  const same=bm&&bm.sura===+n.dataset.s&&bm.ayah===+n.dataset.a;
-  if(same){ STORE.del('bookmark'); renderReadPage(); return }
-  STORE.set('bookmark',{sura:+n.dataset.s,ayah:+n.dataset.a,page:readPage,juz:PG.pages[readPage-1].juz,ts:Date.now()});
-  renderReadPage();
+  if(bm&&bm.sura===ay.s&&bm.ayah===ay.a){ STORE.del('bookmark'); renderReadPage(); flashAyah(ay,true); return }
+  STORE.set('bookmark',{sura:ay.s,ayah:ay.a,page:readPage,juz:PG.pages[readPage-1].juz,ts:Date.now()});
+  renderReadPage(); flashAyah(ay);
 });
+let sayT=0;
+function flashAyah(ay,cleared){
+  let el=$('rdSay');
+  if(!el){el=document.createElement('div');el.id='rdSay';document.body.appendChild(el)}
+  const m=markAt(ay.s,ay.a);
+  el.textContent=snameShort(ay.s-1)+' '+arD(ay.a)+(cleared?' — أُزيلت العلامة':(m?(' — '+MARKS[m.kind].name):''));
+  el.classList.add('on'); clearTimeout(sayT); sayT=setTimeout(()=>el.classList.remove('on'),1800);
+}
+/* the marks he set on this page, drawn on the ayat's own rosettes */
+function drawAyahMarks(){
+  const wrap=$('readtext').querySelector('.platewrap'); if(!wrap)return;
+  const h=AYAH_HITS[readPage]; if(!h)return;
+  const ay=pageAyahs(readPage); if(ay.length!==h.length)return;
+  const put=(k,cls,col)=>{
+    const sp=document.createElement('span'); sp.className='aymk'+(cls?' '+cls:'');
+    sp.style.left=(h[k][0]*100)+'%'; sp.style.top=(h[k][1]*100)+'%';
+    if(col){sp.style.borderColor=col;sp.style.background=col+'26'}
+    wrap.appendChild(sp);
+  };
+  marksGet().filter(m=>m.page===readPage).forEach(m=>{
+    const k=ay.findIndex(x=>x.s===m.sura&&x.a===m.ayah);
+    if(k>=0)put(k,'',MARKS[m.kind].c);
+  });
+  const bm=bmGet();
+  if(bm&&bm.page===readPage){
+    const k=ay.findIndex(x=>x.s===bm.sura&&x.a===bm.ayah);
+    if(k>=0&&!(marksGet().some(m=>m.sura===bm.sura&&m.ayah===bm.ayah)))put(k,'bmk');
+  }
+}
 $('readtext').addEventListener('click',e=>{
   const n=e.target.closest&&e.target.closest('[data-a]'); if(!n)return;
   const bm=bmGet();
