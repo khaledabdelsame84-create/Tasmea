@@ -1,6 +1,7 @@
 /* tasmee service worker — shell cache + downloaded audio cache (offline mode). */
 const CACHE = 'tasmee-v17-72';
 const AUDIO = 'tas16-audio';
+const PLATES = 'tas16-plates';   /* the printed mushaf pages he has opened, kept on the device */
 const SHELL = [
   './',
   './index.html',
@@ -22,7 +23,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== AUDIO).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== AUDIO && k !== PLATES).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -31,6 +32,18 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // the printed mushaf pages: kept once fetched, so a page he has opened opens instantly
+  // next time and works with no network. Cache first, then network.
+  if (url.hostname === 'raw.githubusercontent.com') {
+    e.respondWith(
+      caches.open(PLATES).then((c) => c.match(req).then((hit) => hit || fetch(req).then((res) => {
+        if (res && (res.ok || res.type === 'opaque')) c.put(req, res.clone()).catch(() => {});
+        return res;
+      }).catch(() => hit)))
+    );
+    return;
+  }
 
   // downloaded ayah audio (cross-origin, cached by the app's download manager)
   if (url.hostname === 'everyayah.com') {

@@ -3004,7 +3004,7 @@ function readPageAyahs(p){
 function renderReadPage(){
   const pg=PG.pages[readPage-1]; if(!pg){$('readtext').innerHTML='';return}
   /* the printed plate carries its own frame, page number, surah and juz marks: we draw none of them */
-  $('readtext').innerHTML='<div class="platewrap'+(SET.plateFill==='full'?' pfull':'')+'"><img class="plate" id="plate" src="'+plateURL(readPage)+'" alt="صفحة '+readPage+'"></div>';
+  $('readtext').innerHTML='<div class="platewrap'+(SET.plateFill==='full'?' pfull':'')+'"><img class="plate" id="plate" crossorigin="anonymous" src="'+plateURL(readPage)+'" alt="صفحة '+readPage+'"></div>';
   const bm=bmGet();
   const b=$('rdBm'); if(b)b.classList.toggle('on',!!(bm&&bm.page===readPage));
   $('readscroll').scrollTop=0;
