@@ -161,6 +161,10 @@ body.readmode #view-read{padding:0}
 body.readmode #readscroll{padding:0;overflow-y:auto;overflow-x:hidden;background:#fdf8ec;display:flex;align-items:center;justify-content:center;min-height:100%}
 #readtext .platewrap{position:relative;line-height:0}
 #readtext .plate{width:100%;display:block}
+/* two ways to show the plate, switchable at runtime from إعدادات — his pick is a setting, not a rebuild:
+   fill = the page fills the width (bigger letters, the page scrolls), full = the whole page on screen */
+#readtext .platewrap.pfull{min-height:100vh;display:flex;align-items:center;justify-content:center}
+#readtext .platewrap.pfull .plate{width:auto;height:100vh;max-width:100%}
 .rctl{position:fixed;z-index:45;transition:opacity .18s ease}
 body.hidectl .rctl{opacity:0;pointer-events:none}
 #rHome{top:8px;left:8px;width:calc(40px*var(--ts,1));height:calc(40px*var(--ts,1));border:0;border-radius:12px;background:#0a3026cc;color:#fff;font-size:calc(17px*var(--fs,1));line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0006}
@@ -657,6 +661,15 @@ setTimeout(__tasWd,12000);
     </div>
 
     <div class="card">
+      <h3>📖 صفحة المصحف</h3>
+      <div class="setrow"><span class="lab">حجم الصفحة في وضع القراءة<span class="hint">ملء العرض: حروف أكبر والصفحة تُمرَّر — الصفحة كاملة: الورقة كلها على الشاشة</span></span>
+        <select class="sel" id="setPlateFill">
+          <option value="fill">ملء العرض</option>
+          <option value="full">الصفحة كاملة</option>
+        </select>
+      </div>
+    </div>
+    <div class="card">
       <h3>🗑️ البيانات</h3>
       <button class="btn sec" id="btnClearDl">حذف كل التنزيلات</button>
       <div style="height:8px"></div>
@@ -842,7 +855,7 @@ const RECITERS = {
 
 const DEFAULTS = {
   theme:'theme-c', riwaya:'hafs', reciterHafs:'Husary_64kbps', reciterWarsh:'warsh/warsh_ibrahim_aldosary_128kbps',
-  mode:'auto', hide:true, autoNext:true, repeatErr:false, taj:false, diag:false, font:'m', bsmRec:true
+  mode:'auto', hide:true, autoNext:true, repeatErr:false, taj:false, diag:false, font:'m', bsmRec:true, plateFill:'fill'
 };
 let SET = Object.assign({}, DEFAULTS, STORE.get('settings', {}));
 function saveSet(){ STORE.set('settings', SET); }
@@ -2506,6 +2519,7 @@ function renderSettings(){
   $('setTaj').checked=!!SET.taj;
   const dg=$('setDiag');if(dg)dg.checked=!!SET.diag;
   $('setBsm').checked=!!SET.bsmRec;
+  const pf=$('setPlateFill'); if(pf)pf.value=SET.plateFill||'fill';
   applyTheme();applyFont();
   renderDlList();
   /* the version he is told to check must be readable at the top of this sheet, not hunted for at the bottom */
@@ -2522,6 +2536,7 @@ $('setAutoNext').onchange=e=>{SET.autoNext=e.target.checked;saveSet()};
 $('setRepeatErr').onchange=e=>{SET.repeatErr=e.target.checked;saveSet()};
 $('setTaj').onchange=e=>{SET.taj=e.target.checked;saveSet()};
 const setDiagEl=$('setDiag');if(setDiagEl)setDiagEl.onchange=e=>{SET.diag=e.target.checked;saveSet();diagShow()};
+const pfEl=$('setPlateFill'); if(pfEl)pfEl.onchange=e=>{SET.plateFill=e.target.value;saveSet();try{renderReadPage()}catch(_){}};
 $('setBsm').onchange=e=>{
   SET.bsmRec=e.target.checked;saveSet();
   // the word list changes with the option, so the running/paused session is rebuilt from the top
@@ -2984,7 +2999,7 @@ function readPageAyahs(p){
 function renderReadPage(){
   const pg=PG.pages[readPage-1]; if(!pg){$('readtext').innerHTML='';return}
   /* the printed plate carries its own frame, page number, surah and juz marks: we draw none of them */
-  $('readtext').innerHTML='<div class="platewrap"><img class="plate" id="plate" src="'+plateURL(readPage)+'" alt="صفحة '+readPage+'"></div>';
+  $('readtext').innerHTML='<div class="platewrap'+(SET.plateFill==='full'?' pfull':'')+'"><img class="plate" id="plate" src="'+plateURL(readPage)+'" alt="صفحة '+readPage+'"></div>';
   const bm=bmGet();
   const b=$('rdBm'); if(b)b.classList.toggle('on',!!(bm&&bm.page===readPage));
   $('readscroll').scrollTop=0;
