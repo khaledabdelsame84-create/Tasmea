@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 env:
-  V2_BUILD: '11'
+  V2_BUILD: '12'
   MODEL_URL: 'https://github.com/khaledabdelsame84-create/Tasmea/releases/download/fc-quran-int8-v1/quran-fastconformer-int8.onnx'
   ORT_VER: '1.20.0'
 
