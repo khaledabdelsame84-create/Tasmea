@@ -18,7 +18,7 @@ import 'shim.dart';
 
 /// نسخة ٢: نفس الصفحة، لكن الصفحة تُخدَم من داخل التطبيق (assets) لا من الموقع،
 /// والنموذج القرآني (132 ميجا) مرفق داخل الـAPK. المحرّك الحالي باقٍ كمفتاح بديل.
-const String kShellVer = '2.0.12 (13)';
+const String kShellVer = '2.0.13 (14)';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

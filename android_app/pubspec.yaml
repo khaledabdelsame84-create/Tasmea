@@ -1,7 +1,7 @@
 name: tasmee_app
 description: تسميع - مراجعة الحفظ (غلاف أندرويد لبرنامج الويب)
 publish_to: none
-version: 1.3.3+23
+version: 1.3.4+24
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
