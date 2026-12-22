@@ -1436,7 +1436,12 @@ function render(){
   const pageMode=(selMode==='page'&&SET.riwaya==='hafs');
   const pg=pageMode?PG.pages[curPage-1]:null;
   const rubSet={},newS={};
-  if(pg){pg.rub.forEach(r=>{rubSet[r.s+':'+r.a]=r.r});pg.newSurahs.forEach(s=>{newS[s]=1})}
+  /* rub' and hizb boundaries are collected from every page, not just the one the session happens
+     to sit on: a range that crosses a boundary showed nothing because only its own page's marks
+     were loaded (v17.67) */
+  if(!window.__rubMap){window.__rubMap={};PG.pages.forEach(pp=>{if(pp&&pp.rub)pp.rub.forEach(r=>{window.__rubMap[r.s+':'+r.a]=r.r})})}
+  Object.assign(rubSet,window.__rubMap);
+  if(pg){pg.newSurahs.forEach(s=>{newS[s]=1})}
   if(pg)html+='<div class="phead"><span class="pj">الجزء '+JUZ_ORD[pg.juz-1]+'</span><span class="ps">'+sname(pg.s-1)+'</span></div>';
   // group words by ayah
   const groups=[];let cur=null;

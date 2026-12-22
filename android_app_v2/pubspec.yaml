@@ -1,7 +1,7 @@
 name: tasmee_app_v2
 description: تسميع - نسخة ٢ (نموذج قرآني محلي للتجربة)
 publish_to: none
-version: 2.0.13+14
+version: 2.0.14+15
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
