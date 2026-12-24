@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 env:
-  APP_BUILD: '26'
+  APP_BUILD: '27'
 
 jobs:
   android:
