@@ -45,7 +45,7 @@ class TasmeePage extends StatefulWidget {
   State<TasmeePage> createState() => _TasmeePageState();
 }
 
-class _TasmeePageState extends State<TasmeePage> {
+class _TasmeePageState extends State<TasmeePage> with WidgetsBindingObserver {
   InAppWebViewController? _web;
   final SpeechToText _stt = SpeechToText();
   bool _sttReady = false;
@@ -59,16 +59,39 @@ class _TasmeePageState extends State<TasmeePage> {
   int _failStreak = 0;
   int _emptyStreak = 0;
   bool _started = false;
-  static const String kShellVer = '1.3.5 (25)';
+  int _tries = 0;
+  String _lastError = '';
+  String _note = '';
+  /* النسخة تأتي من رقم البناء نفسه: اللوحة كانت تعرض 1.3.5 (25) على بناء 28، فكان رقم
+     الغلاف في التشخيص لا يعني شيئًا. */
+  static const String kBuild = String.fromEnvironment('APP_BUILD', defaultValue: '');
+  static final String kShellVer = kBuild.isEmpty ? '1.3.5' : '1.3.5 ($kBuild)';
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WakelockPlus.enable();
+  }
+
+  /* الخلفية: أندرويد يسحب الميكروفون من التطبيق الذي ليس على الشاشة، وكانت مؤقتات إعادة
+     التشغيل تستمر في طلبه وهو مرفوض، فيبقى الغلاف في حالة لا يعود منها. */
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _js('window.__tasmeeSR&&__tasmeeSR.shellResumed()');
+      return;
+    }
+    _wanted = false;
+    _restartTimer?.cancel();
+    _listening = false;
+    try { _stt.cancel(); } catch (_) {}
+    _js('window.__tasmeeSR&&__tasmeeSR.shellPaused()');
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     WakelockPlus.disable();
     _restartTimer?.cancel();
     super.dispose();
@@ -131,7 +154,16 @@ class _TasmeePageState extends State<TasmeePage> {
 
   Future<void> _listenOnce() async {
     if (!_wanted) return;
-    if (_stt.isListening) return;
+    _tries++;
+    /* علم المكتبة وحده كان البوابة: إذا أنهى أندرويد المستمع بلا إشعار حالة يبقى العلم true،
+       وكل listen() بعده يُتخطّى في صمت — الميكروفون لا يستجيب إلى آخر عمر التطبيق. */
+    if (_stt.isListening) {
+      if (_listening) return;
+      _note = 'cancel-stale';
+      _js('window.__tasmeeSR&&__tasmeeSR.nativeNote("cancel-stale")');
+      try { await _stt.cancel(); } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    }
     try {
       await _stt.listen(
         onResult: _onResult,
@@ -153,7 +185,16 @@ class _TasmeePageState extends State<TasmeePage> {
         ),
       );
       _listening = true;
-    } catch (_) {
+      _note = 'listen';
+    } catch (e) {
+      /* كل فشل يصل إلى اللوحة بنصّه: كان يُبتلع هنا، فلم يعرف أحد لماذا لا يستجيب الميكروفون */
+      _listening = false;
+      _note = 'listen-threw';
+      _js('window.__tasmeeSR&&__tasmeeSR.nativeNote(${jsonEncode('listen-threw: $e')})');
+      _js('window.__tasmeeSR&&__tasmeeSR.nativeError("listen-threw")');
+      /* مستمع انهار: أعد بناءه مرة واحدة قبل المحاولة التالية */
+      _sttReady = false;
+      try { await _ensureStt(); } catch (_) {}
       _scheduleRestart(500);
     }
   }
@@ -225,6 +266,7 @@ class _TasmeePageState extends State<TasmeePage> {
   void _onError(SpeechRecognitionError e) {
     _listening = false;
     final id = e.errorMsg;
+    _lastError = id;
     // the raw native code reaches the page before anything is interpreted
     _js('window.__tasmeeSR&&__tasmeeSR.nativeError(${jsonEncode(id)})');
     if (!_wanted) return;
@@ -261,14 +303,22 @@ class _TasmeePageState extends State<TasmeePage> {
   Future<void> _onStart(Map args) async {
     _lang = (args['lang'] ?? 'ar-SA').toString();
     _wanted = true;
-    _failStreak = 0; _emptyStreak = 0; _started = false;
+    _failStreak = 0; _emptyStreak = 0; _started = false; _tries = 0;
     final ok = await _ensureStt();
     if (!ok) {
       _wanted = false;
+      _note = 'initialize-failed';
+      _js('window.__tasmeeSR&&__tasmeeSR.nativeNote("initialize-failed")');
       _js('window.__tasmeeSR&&__tasmeeSR.error("not-allowed")');
       return;
     }
-    await _pickLocale();
+    /* بحث اللغات كان يمكن أن يتعلّق بلا نهاية، فيقف الطلب قبل listen أصلًا */
+    try {
+      await _pickLocale().timeout(const Duration(seconds: 3));
+    } catch (_) {
+      _localeId = _lang.replaceAll('-', '_');
+      _js('window.__tasmeeSR&&__tasmeeSR.nativeNote("locale-timeout")');
+    }
     await _listenOnce();
   }
 
@@ -381,6 +431,20 @@ class _TasmeePageState extends State<TasmeePage> {
               c.addJavaScriptHandler(
                 handlerName: 'shellVer',
                 callback: (args) => kShellVer,
+              );
+              /* اللوحة تسأل الغلاف عن حالته بدل أن تخمّن */
+              c.addJavaScriptHandler(
+                handlerName: 'srState',
+                callback: (args) => {
+                  'wanted': _wanted,
+                  'listening': _listening,
+                  'ready': _sttReady,
+                  'tries': _tries,
+                  'locale': _localeId ?? '',
+                  'lastError': _lastError,
+                  'note': _note,
+                  'ver': kShellVer,
+                },
               );
             },
             onPermissionRequest: (c, req) async => PermissionResponse(

@@ -3792,6 +3792,14 @@ window.__TASMEE_OK=true;
 
 /* ---------- the Android shell's native recognizer: its own state, and a way out ---------- */
 window.__tasmeeNativeNote=function(note){const el=$('dgShell');if(el)el.textContent=note||'—'};
+/* رجع إلى التطبيق: الميكروفون كان موقوفًا بقرار من الغلاف، فأعد تسليحه إن كانت الجلسة شغالة */
+window.__tasmeeShellResumed=function(){
+  try{
+    if(!running||busy||paused)return;
+    lastResultAt=Date.now();recStallN=0;
+    if(!rec)startRec();
+  }catch(_){}
+};
 /* the shell's raw error code and locale, each on its own row so a restart's 'listening'
    cannot hide them the way it hid the error code */
 window.__tasmeeErrN=0;

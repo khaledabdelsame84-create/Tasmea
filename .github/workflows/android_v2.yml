@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 env:
-  V2_BUILD: '18'
+  V2_BUILD: '19'
   MODEL_URL: 'https://github.com/khaledabdelsame84-create/Tasmea/releases/download/fc-quran-int8-v1/quran-fastconformer-int8.onnx'
   ORT_VER: '1.20.0'
 
@@ -61,7 +61,7 @@ jobs:
         working-directory: android_app_v2
         run: |
           set -o pipefail
-          flutter build apk --release --build-number=${{ env.V2_BUILD }} 2>&1 | tee "$GITHUB_WORKSPACE/v2_build.log"
+          flutter build apk --release --build-number=${{ env.V2_BUILD }} --dart-define=APP_BUILD=${{ env.V2_BUILD }} 2>&1 | tee "$GITHUB_WORKSPACE/v2_build.log"
           echo "--- identity ---"
           {
             echo "package_id=$(grep -hoP 'applicationId\s*=?\s*"?\K[^"\s]+' android/app/build.gradle* | head -1)"
@@ -123,6 +123,9 @@ jobs:
             echo "الجديد: نموذج تعرّف مخصص لتلاوة القرآن مرفق داخل التطبيق (132 ميجا) يعمل بلا إنترنت."
             echo "المحرّك القديم موجود كما هو، والتبديل بينهما من إعدادات ← محرّك التعرف، ويُطبَّق من الجلسة التالية."
             echo "الصفحة داخل نسخة ٢ منسوخة داخل التطبيق، فلا تتأثر بتحديثات الموقع."
+            echo "- إصلاحات الميكروفون: الغلاف يعيد بناء المستمع لما يعلّق، ويوقفه لما التطبيق يخرج من الشاشة ويرجّعه لما ترجع."
+            echo "- لوحة التشخيص بقت تعرض السبب الحقيقي، ورقم الغلاف بقى رقم البناء."
+            echo "- رسالة «افتح في Chrome» بقت تتشال بالسحب."
           } > notes_v2.txt
           gh release create "$TAG" dist/apk-v2/tasmee-v2.apk \
             --title "تسميع - نسخة ٢ (تجربة النموذج القرآني)" \

@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 env:
-  APP_BUILD: '28'
+  APP_BUILD: '29'
 
 jobs:
   android:
@@ -46,8 +46,8 @@ jobs:
       - name: Build release APK and AAB
         working-directory: android_app
         run: |
-          flutter build apk --release --build-number=${{ env.APP_BUILD }}
-          flutter build appbundle --release --build-number=${{ env.APP_BUILD }}
+          flutter build apk --release --build-number=${{ env.APP_BUILD }} --dart-define=APP_BUILD=${{ env.APP_BUILD }}
+          flutter build appbundle --release --build-number=${{ env.APP_BUILD }} --dart-define=APP_BUILD=${{ env.APP_BUILD }}
           echo "--- identity ---"
           {
             echo "package_id=$(grep -hoP 'applicationId\s*=?\s*"?\K[^"\s]+' android/app/build.gradle* | head -1)"
@@ -119,11 +119,16 @@ jobs:
             echo "tasmee-setup.exe بديل غير موقّع بشهادة، فممكن يظهر تنبيه SmartScreen أو Smart App Control."
             echo "أندرويد: حمّل tasmee.apk وثبّته. ملف tasmee.aab مخصص لرفعه في Google Play Console."
             echo
-            echo "الجديد منذ نسخة 13:"
-            echo "- الكلمة اللي بتقولها صح ما بقتش تتحسب غلط لما الميكروفون يفوّتها."
-            echo "- التصحيح بيقف على آخر كلمة كاملة، مش في نص كلمة."
-            echo "- أسماء السور بتظهر صح: آل عمران، سبأ، النبأ، وقائمة السور ما بتتقصّش في الخط الكبير."
-            echo "- البرنامج بيكمّل من مكانه وبيحدّث نفسه لما تنزل نسخة جديدة على الموقع."
+            echo "الجديد في هذه النسخة:"
+            echo "- الميكروفون: الغلاف بقى يعيد بناء المستمع لما يعلّق، ويوقفه لما التطبيق يخرج من الشاشة ويرجّعه لما ترجع."
+            echo "- لو الميكروفون وقف تاني، لوحة التشخيص بقت تقول السبب الحقيقي بدل ما تسكت."
+            echo "- رسالة «افتح في Chrome» بقت تتشال بالسحب، وبتختفي لوحدها أول ما الكلام يوصل."
+            echo "- رقم نسخة الغلاف بقى هو رقم البناء نفسه."
+            echo
+            echo "من النسخ السابقة:"
+            echo "- وضع القراءة: زر «انتقال» يفتح بطاقة سورة / جزء / حزب / صفحة."
+            echo "- أرقام الآيات كاملة جوه الدائرة الذهبية حتى ٣ أرقام."
+            echo "- علامة الرجوع للصفحة الرئيسية في القراءة شغالة من لمسة واحدة."
             echo "التحديثات اللي على الموقع بتظهر في البرنامج تلقائيا."
           } > notes.txt
           gh release create "$TAG" \

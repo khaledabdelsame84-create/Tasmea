@@ -18,7 +18,8 @@ import 'shim.dart';
 
 /// نسخة ٢: نفس الصفحة، لكن الصفحة تُخدَم من داخل التطبيق (assets) لا من الموقع،
 /// والنموذج القرآني (132 ميجا) مرفق داخل الـAPK. المحرّك الحالي باقٍ كمفتاح بديل.
-const String kShellVer = '2.0.14 (15)';
+const String kBuild = String.fromEnvironment('APP_BUILD', defaultValue: '');
+final String kShellVer = kBuild.isEmpty ? '2.0.14' : '2.0.14 ($kBuild)';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,7 +52,7 @@ class TasmeeV2Page extends StatefulWidget {
   State<TasmeeV2Page> createState() => _TasmeeV2PageState();
 }
 
-class _TasmeeV2PageState extends State<TasmeeV2Page> {
+class _TasmeeV2PageState extends State<TasmeeV2Page> with WidgetsBindingObserver {
   InAppWebViewController? _web;
   HttpServer? _server;
   int _port = 0;
@@ -69,6 +70,9 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
   int _failStreak = 0;
   int _emptyStreak = 0;
   bool _started = false;
+  int _tries = 0;
+  String _lastError = '';
+  String _note = '';
 
   // new-recognizer path (bundled FastConformer in the page)
   final AudioRecorder _rec = AudioRecorder();
@@ -91,12 +95,28 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WakelockPlus.enable();
     _boot();
   }
 
+  /* الخلفية: أندرويد يسحب الميكروفون من التطبيق الذي ليس على الشاشة */
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _js('window.__tasmeeSR&&__tasmeeSR.shellResumed()');
+      return;
+    }
+    _wanted = false;
+    _restartTimer?.cancel();
+    _listening = false;
+    try { _stt.cancel(); } catch (_) {}
+    _js('window.__tasmeeSR&&__tasmeeSR.shellPaused()');
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     WakelockPlus.disable();
     _restartTimer?.cancel();
     _pcmTimer?.cancel();
@@ -319,7 +339,14 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
 
   Future<void> _listenOnce() async {
     if (!_wanted) return;
-    if (_stt.isListening) return;
+    _tries++;
+    if (_stt.isListening) {
+      if (_listening) return;
+      _note = 'cancel-stale';
+      _js('window.__tasmeeSR&&__tasmeeSR.nativeNote("cancel-stale")');
+      try { await _stt.cancel(); } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    }
     try {
       await _stt.listen(
         onResult: _onResult,
@@ -334,7 +361,14 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
         ),
       );
       _listening = true;
-    } catch (_) {
+      _note = 'listen';
+    } catch (e) {
+      _listening = false;
+      _note = 'listen-threw';
+      _js('window.__tasmeeSR&&__tasmeeSR.nativeNote(${jsonEncode('listen-threw: $e')})');
+      _js('window.__tasmeeSR&&__tasmeeSR.nativeError("listen-threw")');
+      _sttReady = false;
+      try { await _ensureStt(); } catch (_) {}
       _scheduleRestart(500);
     }
   }
@@ -532,10 +566,17 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
     final ok = await _ensureStt();
     if (!ok) {
       _wanted = false;
+      _note = 'initialize-failed';
+      _js('window.__tasmeeSR&&__tasmeeSR.nativeNote("initialize-failed")');
       _js('window.__tasmeeSR&&__tasmeeSR.error("not-allowed")');
       return;
     }
-    await _pickLocale();
+    try {
+      await _pickLocale().timeout(const Duration(seconds: 3));
+    } catch (_) {
+      _localeId = _lang.replaceAll('-', '_');
+      _js('window.__tasmeeSR&&__tasmeeSR.nativeNote("locale-timeout")');
+    }
     await _listenOnce();
   }
 
@@ -635,6 +676,19 @@ class _TasmeeV2PageState extends State<TasmeeV2Page> {
                 return null;
               });
               c.addJavaScriptHandler(handlerName: 'shellVer', callback: (args) => kShellVer);
+              c.addJavaScriptHandler(
+                handlerName: 'srState',
+                callback: (args) => {
+                  'wanted': _wanted,
+                  'listening': _listening,
+                  'ready': _sttReady,
+                  'tries': _tries,
+                  'locale': _localeId ?? '',
+                  'lastError': _lastError,
+                  'note': _note,
+                  'ver': kShellVer,
+                },
+              );
               c.addJavaScriptHandler(handlerName: 'orient', callback: (args) {
                 final m = (args.isNotEmpty && args[0] is Map) ? args[0] as Map : {};
                 final mode = (m['mode'] ?? 'portrait').toString();

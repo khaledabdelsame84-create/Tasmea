@@ -83,6 +83,16 @@ const String speechShimJs = r'''
       window.__tasmeeLocale = info;
       try { if (window.__tasmeeLocaleNote) window.__tasmeeLocaleNote(info); } catch(e){}
     },
+    /* the app left the screen: Android takes the microphone from a background app, so the page
+       must know its recognizer was stopped on purpose and re-arm it when the app comes back */
+    shellPaused: function(){
+      nativeNote('paused');
+      if (cur) { cur._active = false; cur = null; }
+    },
+    shellResumed: function(){
+      nativeNote('resumed');
+      try { if (window.__tasmeeShellResumed) window.__tasmeeShellResumed(); } catch(e){}
+    },
     stalled: function(){
       nativeNote('stalled');
       try { if (window.__tasmeeStalled) window.__tasmeeStalled(); } catch(e){}
