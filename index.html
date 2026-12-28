@@ -811,12 +811,28 @@ function best(c,e){let b=0;for(const x of c){const s=ssim(x,e);if(s>b)b=s}return
 function ok(c,e){return e!==undefined&&c&&best(c,e)>=thr(e)-1e-9}
 function okStr(c,e){return ok([c],e)}
 const LETTERS={'الم':['الف','لام','ميم'],'المص':['الف','لام','ميم','صاد'],'الر':['الف','لام','را'],'المر':['الف','لام','ميم','را'],'كهيعص':['كاف','ها','يا','عين','صاد'],'طه':['طا','ها'],'طسم':['طا','سين','ميم'],'طس':['طا','سين'],'يس':['يا','سين'],'حم':['حا','ميم'],'عسق':['عين','سين','قاف'],'ص':['صاد'],'ق':['قاف'],'ن':['نون']};
+/* حروف فواتح السور: المتعرف يتهجّاها أسماءً (الف، لام، ميم، ص) لا كلمةً واحدة، والصاد تعود
+   «صاد» أو «ص»، والراء «را» أو «راء». الجدول القديم كان يطلب اسمًا واحدًا لكل حرف، فإذا عاد
+   الاسم على صيغته الأخرى فشل الحرف الأخير وسقطت الكلمة كلها ولم يتقدم المؤشر. */
+const MUQ_NAMES=(function(){
+ const T={'ا':['الف','الفا','الف','ألف','الأف'],'ل':['لام'],'م':['ميم'],'ص':['صاد','ص'],
+  'ر':['را','راء','ر'],'ك':['كاف'],'ه':['ها','هاء','ه'],'ي':['يا','ياء','ي'],'ع':['عين'],
+  'ط':['طا','طاء','ط'],'س':['سين','س'],'ح':['حا','حاء','ح'],'ن':['نون','ن'],'ق':['قاف','ق']};
+ const o={};for(const k in T)o[k]=T[k].map(x=>norm(x));return o;
+})();
+function muqIs(w){return !!LETTERS[w]}
+function muqHit(cands,letter){
+ const names=MUQ_NAMES[letter];if(!names)return false;
+ for(const c of cands){const n=norm(c);if(n===letter||names.indexOf(n)>=0)return true}
+ if(names.some(nm=>best(cands,nm)>=0.62))return true;
+ return best(cands,letter)>=0.62;
+}
 const BSMSET=['بسم','الله','الرحمن','الرحيم'].map(x=>norm(x));
 function isBsm(c){return c.some(x=>BSMSET.indexOf(x)>=0||/^بسم/.test(x)||x==='الله'||/^الرحم/.test(x))}
 const ISTI=['اعوذ','بالله','من','الشيطان','الرجيم','السميع','العليم'].map(x=>norm(x));
 function isIsti(c){return c.some(x=>ISTI.indexOf(x)>=0)}
-function mk(exp,fl){return {exp,pos:0,cur:0,first:fl?fl.first:null,bsm:fl?fl.bsm:null,touched:false,lead:0}}
-function clone(s){return {exp:s.exp,pos:s.pos,cur:s.cur,first:s.first,bsm:s.bsm,touched:s.touched,lead:s.lead}}
+function mk(exp,fl){return {exp,pos:0,cur:0,first:fl?fl.first:null,bsm:fl?fl.bsm:null,muq:fl?fl.muq:null,touched:false,lead:0}}
+function clone(s){return {exp:s.exp,pos:s.pos,cur:s.cur,first:s.first,bsm:s.bsm,muq:s.muq,touched:s.touched,lead:s.lead}}
 // toks: [{c:[cands],fin:bool}] ; returns events [{type:'ok',idx}|{type:'err',...}]
 function step(st,toks,force){
  const ev=[],e=st.exp,N=e.length;
@@ -827,9 +843,13 @@ function step(st,toks,force){
      normalized to the same letters, and «أَلَمْ» normalizes to «الم»: a near miss on it («لام») made
      the matcher stop the whole delivery, so the pointer never moved again, no card was raised and
      nothing was said. A silent freeze is the worst failure the app can ship. */
-  if(LETTERS[w]&&st.first&&st.first[st.pos]){const L=LETTERS[w];let all=true;for(let k=0;k<L.length;k++){const t=toks[st.cur+k];if(!t||best(t.c,L[k])<0.6){all=false;break}}if(all){reveal(st.pos,st.pos+1);st.pos++;st.cur+=L.length;continue}
+  /* فاتحة السورة قد تكون كلمتين («حم عسق»): الثانية تُقبل أيضًا لأن ما قبلها حرف فاتحة */
+  const muqHere=muqIs(w)&&((st.muq&&st.muq[st.pos])||(st.first&&st.first[st.pos])||(st.pos>0&&muqIs(e[st.pos-1])));
+  if(muqHere){const L=Array.from(w);let all=L.length>0;
+   for(let k=0;k<L.length;k++){const t=toks[st.cur+k];if(!t||!muqHit(t.c,L[k])){all=false;break}}
+   if(all){reveal(st.pos,st.pos+1);st.pos++;st.cur+=L.length;continue}
    /* the recognizer may still be spelling the muqatta'at out one letter at a time (ألف … لام … را): a single letter name must never consume the whole word, or the rest of the letters arrive as errors. Wait only while the spelling can still arrive; a delivery that already carries enough tokens falls through to the normal handling, so this can never stop the matcher. */
-   const t0=toks[st.cur];if(t0&&best(t0.c,w)<0.92&&L.some(n=>best(t0.c,n)>=0.6)&&toks.length-st.cur<L.length)return ev}
+   const t0=toks[st.cur];if(t0&&best(t0.c,w)<0.92&&muqHit(t0.c,L[0])&&toks.length-st.cur<L.length)return ev}
   if(ok(T.c,w)){reveal(st.pos,st.pos+1);st.pos++;st.cur++;continue}
   if(n1&&ok(T.c.flatMap(a=>n1.c.map(b=>a+b)),w)){reveal(st.pos,st.pos+1);st.pos++;st.cur+=2;continue}
   if(n1&&n2&&w.length>=4&&ok(T.c.flatMap(a=>n1.c.flatMap(b=>n2.c.map(c=>a+b+c))),w)){reveal(st.pos,st.pos+1);st.pos++;st.cur+=3;continue}
@@ -1142,12 +1162,16 @@ function buildWords(){
   }
 }
 function buildFlags(){
-  const first=[],bsm=[];
+  const first=[],bsm=[],muq=[];
   words.forEach((w,i)=>{
     bsm[i]=!!w.bsm;
     first[i]=(w.ay===0||w.ay===1)&&(i===0||words[i-1].sura!==w.sura);
+    /* فاتحة السورة قد يسبقها البسملة كلمةً مستقلة، فلا يكون موضعها «أول» الكلمات؛
+       والحرف الفاتح يبقى حرف فاتحة أينما وقع في أول السورة */
+    const prev=words[i-1];
+    muq[i]=muqIs(w.n)&&w.ay===1&&(i===0||prev.sura!==w.sura||prev.ay===0);
   });
-  return {first,bsm};
+  return {first,bsm,muq};
 }
 
 function wordsKey(){return words.length?(words[0].sura+':'+words[0].ay+'→'+words[words.length-1].sura+':'+words[words.length-1].ay+'#'+words.length):'none'}
