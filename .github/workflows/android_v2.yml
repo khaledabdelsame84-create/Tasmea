@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 env:
-  V2_BUILD: '19'
+  V2_BUILD: '20'
   MODEL_URL: 'https://github.com/khaledabdelsame84-create/Tasmea/releases/download/fc-quran-int8-v1/quran-fastconformer-int8.onnx'
   ORT_VER: '1.20.0'
 
@@ -126,6 +126,7 @@ jobs:
             echo "- إصلاحات الميكروفون: الغلاف يعيد بناء المستمع لما يعلّق، ويوقفه لما التطبيق يخرج من الشاشة ويرجّعه لما ترجع."
             echo "- لوحة التشخيص بقت تعرض السبب الحقيقي، ورقم الغلاف بقى رقم البناء."
             echo "- رسالة «افتح في Chrome» بقت تتشال بالسحب."
+            echo "- الحروف الفواتح (المص، حم، كهيعص، يس …) بتتطابق لما المتعرف يتهجّاها: الف لام ميم ص = المص."
           } > notes_v2.txt
           gh release create "$TAG" dist/apk-v2/tasmee-v2.apk \
             --title "تسميع - نسخة ٢ (تجربة النموذج القرآني)" \
