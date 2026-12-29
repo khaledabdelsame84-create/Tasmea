@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 env:
-  V2_BUILD: '20'
+  V2_BUILD: '21'
   MODEL_URL: 'https://github.com/khaledabdelsame84-create/Tasmea/releases/download/fc-quran-int8-v1/quran-fastconformer-int8.onnx'
   ORT_VER: '1.20.0'
 
@@ -128,6 +128,9 @@ jobs:
             echo "- رسالة «افتح في Chrome» بقت تتشال بالسحب."
             echo "- الحروف الفواتح (المص، حم، كهيعص، يس …) بتتطابق لما المتعرف يتهجّاها: الف لام ميم ص = المص."
           } > notes_v2.txt
+          # نسخة ٢ never takes the "latest" slot: the stable links (latest/download/tasmee.apk
+          # and tasmee-setup.exe) belong to the main app, and a نسخة ٢ release there 404s them.
           gh release create "$TAG" dist/apk-v2/tasmee-v2.apk \
             --title "تسميع - نسخة ٢ (تجربة النموذج القرآني)" \
+            --latest=false \
             --notes-file notes_v2.txt
